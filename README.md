@@ -38,12 +38,14 @@ Frontend React untuk **Small ERP System**, aplikasi ERP sederhana untuk pengelol
 
 | Kebutuhan | Pustaka / Alat |
 |---|---|
-| UI | React 18 |
+| UI | React 18, Material UI (MUI) v6 (tema Mantis) |
 | Build tool | Vite 5 |
 | Routing | react-router-dom 6 |
 | HTTP client | axios |
-| Ikon | lucide-react |
-| Styling | CSS biasa (`src/index.css`) |
+| Ikon | @ant-design/icons |
+| Grafik | apexcharts / react-apexcharts |
+| Font | @fontsource/public-sans |
+| Styling | MUI Theme (`src/themes/`) + CSS cetak minimal (`src/index.css`) |
 | Container | Docker, Nginx 1.27 (Alpine), Node.js 20 (Alpine) |
 
 ## Struktur Proyek

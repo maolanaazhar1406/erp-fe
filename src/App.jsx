@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
 import { useAuth } from './context/AuthContext';
-import { TopProgress, Spinner } from './components/Loading';
+import { TopProgress } from './components/Loading';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -14,7 +15,13 @@ import PrintDocument from './pages/PrintDocument';
 
 function RequireAuth({ children }) {
   const { token, ready } = useAuth();
-  if (!ready) return <div className="boot"><Spinner size={28} /></div>;
+  if (!ready) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', bgcolor: 'background.default' }}>
+        <CircularProgress size={32} />
+      </Box>
+    );
+  }
   return token ? children : <Navigate to="/login" replace />;
 }
 

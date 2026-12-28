@@ -1,58 +1,62 @@
 import { useEffect, useState } from 'react';
+import { Box, CircularProgress, LinearProgress, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
 import { subscribe } from '../api/loading';
 
-// Mengembalikan true hanya jika `active` bertahan lebih lama dari `delay`.
-// Ini mencegah loading muncul-hilang untuk respons yang sangat cepat.
 export function useDelayed(active, delay = 200) {
-    const [show, setShow] = useState(false);
-    useEffect(() => {
-        if (!active) {
-            setShow(false);
-            return;
-        }
-        const t = setTimeout(() => setShow(true), delay);
-        return () => clearTimeout(t);
-    }, [active, delay]);
-    return show;
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setShow(false);
+      return;
+    }
+    const t = setTimeout(() => setShow(true), delay);
+    return () => clearTimeout(t);
+  }, [active, delay]);
+  return show;
 }
 
 export function TopProgress() {
-    const [pending, setPending] = useState(0);
-    useEffect(() => subscribe(setPending), []);
-    const show = useDelayed(pending > 0, 120);
-    return show ? <div className="top-progress" /> : null;
+  const [pending, setPending] = useState(0);
+  useEffect(() => subscribe(setPending), []);
+  const show = useDelayed(pending > 0, 120);
+  if (!show) return null;
+  return (
+    <Box sx={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 2000 }}>
+      <LinearProgress />
+    </Box>
+  );
 }
 
 export function Spinner({ size = 18 }) {
-    return <span className="spinner" style={{ width: size, height: size }} />;
+  return <CircularProgress size={size} thickness={4} />;
 }
 
 export function SkeletonTable({ rows = 6, cols = 5 }) {
-    return (
-        <div className="table-wrap">
-            <table>
-                <tbody>
-                    {Array.from({ length: rows }).map((_, r) => (
-                        <tr key={r}>
-                            {Array.from({ length: cols }).map((_, c) => (
-                                <td key={c}>
-                                    <span className="skeleton" style={{ width: `${55 + ((r + c) % 3) * 15}%` }} />
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
+  return (
+    <TableContainer>
+      <Table>
+        <TableBody>
+          {Array.from({ length: rows }).map((_, r) => (
+            <TableRow key={r}>
+              {Array.from({ length: cols }).map((__, c) => (
+                <TableCell key={c}>
+                  <Skeleton variant="rounded" height={16} width={`${55 + ((r + c) % 3) * 15}%`} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
 }
 
 export function SkeletonLines() {
-    return (
-        <div className="skel-lines">
-            {[70, 90, 60, 80, 50].map((w, i) => (
-                <span key={i} className="skeleton" style={{ width: `${w}%` }} />
-            ))}
-        </div>
-    );
+  return (
+    <Stack spacing={1.5}>
+      {[70, 90, 60, 80, 50].map((w, i) => (
+        <Skeleton key={i} variant="rounded" height={16} width={`${w}%`} />
+      ))}
+    </Stack>
+  );
 }

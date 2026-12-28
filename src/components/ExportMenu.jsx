@@ -1,48 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { useState } from 'react';
+import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
+import { DownloadOutlined, FileExcelOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useToast } from '../context/FeedbackContext';
 import { errMsg } from '../api/client';
 
 export default function ExportMenu({ onExport, disabled }) {
-    const [open, setOpen] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const ref = useRef(null);
-    const toast = useToast();
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const open = Boolean(anchorEl);
 
-    useEffect(() => {
-        const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-        document.addEventListener('mousedown', onDown);
-        return () => document.removeEventListener('mousedown', onDown);
-    }, []);
+  const run = async format => {
+    setAnchorEl(null);
+    setBusy(true);
+    try {
+      await onExport(format);
+      toast.success(`File ${format.toUpperCase()} berhasil diunduh`);
+    } catch (e) {
+      toast.error(e.message || errMsg(e), { title: 'Ekspor gagal' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
-    const run = async fmt => {
-        setOpen(false);
-        setBusy(true);
-        try {
-            await onExport(fmt);
-            toast.success(`File ${fmt.toUpperCase()} berhasil diunduh`);
-        } catch (e) {
-            toast.error(e.message || errMsg(e), { title: 'Ekspor gagal' });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div className="export-menu" ref={ref}>
-            <button className="ghost" disabled={disabled || busy} onClick={() => setOpen(o => !o)}>
-                <Download size={15} /> {busy ? 'Mengekspor...' : 'Ekspor'}
-            </button>
-            {open && (
-                <div className="pop export-pop">
-                    <button className="pop-item" onClick={() => run('csv')}>
-                        <FileText size={16} /> CSV
-                    </button>
-                    <button className="pop-item" onClick={() => run('xlsx')}>
-                        <FileSpreadsheet size={16} /> Excel (.xlsx)
-                    </button>
-                </div>
-            )}
-        </div>
-    );
+  return (
+    <>
+      <Button
+        variant="outlined"
+        color="secondary"
+        size="small"
+        startIcon={<DownloadOutlined />}
+        disabled={disabled || busy}
+        onClick={e => setAnchorEl(e.currentTarget)}
+      >
+        {busy ? 'Mengekspor...' : 'Ekspor'}
+      </Button>
+      <Menu
+        anchorEl={anchorEl}
+        open={open}
+        onClose={() => setAnchorEl(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <MenuItem onClick={() => run('csv')}>
+          <ListItemIcon><FileTextOutlined /></ListItemIcon>
+          <ListItemText>CSV</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => run('xlsx')}>
+          <ListItemIcon><FileExcelOutlined /></ListItemIcon>
+          <ListItemText>Excel (.xlsx)</ListItemText>
+        </MenuItem>
+      </Menu>
+    </>
+  );
 }

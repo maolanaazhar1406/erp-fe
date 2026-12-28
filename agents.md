@@ -2,19 +2,20 @@
 
 ## Ringkasan proyek
 
-Small ERP adalah frontend SPA berbahasa Indonesia untuk aplikasi ERP. Frontend dibuat dengan React 18 dan Vite 5, menggunakan React Router untuk navigasi dan Axios untuk REST API backend Go pada `/api/v1`. Hasil produksi disajikan sebagai file statis oleh Nginx.
+Small ERP adalah frontend SPA berbahasa Indonesia untuk aplikasi ERP. Frontend dibuat dengan React 18, Vite 5, dan Material UI (MUI) v6 bergaya template Mantis (`codedthemes/mantis-free-react-admin-template`), menggunakan `@ant-design/icons`, font `Public Sans`, `react-apexcharts`, React Router 6, dan Axios untuk REST API backend Go pada `/api/v1`. Hasil produksi disajikan sebagai file statis oleh Nginx.
 
 ## Peta kode
 
-- `src/main.jsx`: memasang provider preferensi, router, feedback, autentikasi, dan CSS global.
+- `src/main.jsx`: memasang font `Public Sans`, provider preferensi, tema MUI Mantis, router, feedback, autentikasi, dan CSS global minimal.
+- `src/themes/`: sistem tema Mantis (palette light/dark & aksen dinamis, typography, shadows, component overrides).
 - `src/App.jsx`: deklarasi route publik dan route yang membutuhkan autentikasi.
 - `src/api/`: Axios client, penanganan token/refresh, dan progress request.
 - `src/config/resources.js`: konfigurasi endpoint, field form, dan kapabilitas CRUD modul.
-- `src/context/`: state autentikasi, preferensi tampilan, toast, dan konfirmasi.
-- `src/components/`: komponen UI bersama, termasuk layout, tabel, form, dan detail.
-- `src/pages/`: dashboard, login, halaman resource, laporan, profil, pengaturan, audit, dan cetak.
-- `src/utils/`: utilitas format tanggal dan ekspor.
-- `src/index.css`: stylesheet global; diimpor hanya dari `src/main.jsx`.
+- `src/context/`: state autentikasi, preferensi tampilan, toast, dan konfirmasi berbasis MUI.
+- `src/components/`: komponen UI bersama berbasis MUI (`Layout` drawer, `Topbar` app bar, `MainCard`, `AnalyticEcommerce`, `Logo`, tabel, form modal, dan detail).
+- `src/pages/`: dashboard (dengan grafik ApexCharts), login, halaman resource, laporan, profil, pengaturan, audit, dan cetak.
+- `src/utils/`: utilitas format tanggal, form, laporan, dan ekspor.
+- `src/index.css`: stylesheet global minimal (preferensi motion, scrollbar, dan stylesheet cetak dokumen A4); diimpor hanya dari `src/main.jsx`.
 
 Sebagian besar modul ERP menggunakan halaman resource generik dan konfigurasi pada `src/config/resources.js`; jangan membuat implementasi khusus jika pola yang sudah ada mencukupi.
 

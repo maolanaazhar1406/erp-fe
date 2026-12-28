@@ -1,4 +1,4 @@
-// Renderer generik: menampilkan object/array apa pun (laporan, dan fallback) sebagai tabel/key-value
+import { Box, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { formatDate } from '../utils/date';
 
 const isObj = v => v !== null && typeof v === 'object';
@@ -17,40 +17,73 @@ export const fmt = v => {
   return String(v);
 };
 
-export function Table({ rows }) {
-  if (!rows.length) return <p className="muted">Tidak ada data.</p>;
+export function DataTable({ rows }) {
+  if (!rows.length) {
+    return (
+      <Typography variant="body1" color="text.secondary">
+        Tidak ada data.
+      </Typography>
+    );
+  }
   const keys = [...new Set(rows.flatMap(r => Object.keys(r)))].filter(k => !rows.some(r => isObj(r[k])));
   return (
-    <div className="table-wrap">
-      <table>
-        <thead><tr>{keys.map(k => <th key={k}>{label(k)}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((r, i) => <tr key={i}>{keys.map(k => <td key={k}>{fmt(r[k])}</td>)}</tr>)}
-        </tbody>
-      </table>
-    </div>
+    <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5 }}>
+      <Table>
+        <TableHead>
+          <TableRow>
+            {keys.map(k => (
+              <TableCell key={k}>{label(k)}</TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((r, i) => (
+            <TableRow key={i} hover>
+              {keys.map(k => (
+                <TableCell key={k}>{fmt(r[k])}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 
 export default function DataView({ data }) {
   if (Array.isArray(data)) {
-    return data.every(isObj) ? <Table rows={data} /> : <p>{data.map(fmt).join(', ')}</p>;
+    return data.every(isObj) ? (
+      <DataTable rows={data} />
+    ) : (
+      <Typography variant="body1">{data.map(fmt).join(', ')}</Typography>
+    );
   }
   if (isObj(data)) {
     return (
-      <div>
+      <Stack spacing={2}>
         {Object.entries(data).map(([k, v]) =>
           isObj(v) ? (
-            <section key={k} style={{ marginTop: 16 }}>
-              <h4>{label(k)}</h4>
+            <Box key={k}>
+              <Typography variant="h5" sx={{ mb: 1.25 }}>
+                {label(k)}
+              </Typography>
               <DataView data={v} />
-            </section>
+            </Box>
           ) : (
-            <div className="kv" key={k}><span>{label(k)}</span><b>{fmt(v)}</b></div>
+            <Stack
+              key={k}
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              sx={{ py: 0.75, borderBottom: '1px dashed', borderColor: 'divider' }}
+            >
+              <Typography variant="body1" color="text.secondary">{label(k)}</Typography>
+              <Typography variant="subtitle1">{fmt(v)}</Typography>
+            </Stack>
           )
         )}
-      </div>
+      </Stack>
     );
   }
-  return <p>{fmt(data)}</p>;
+  return <Typography variant="body1">{fmt(data)}</Typography>;
 }

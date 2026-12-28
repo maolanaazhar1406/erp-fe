@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Eye, Pencil, Trash2, Search, X, Inbox, Printer } from 'lucide-react';
-import { api, errMsg } from '../api/client';
+import {
+  Alert, Box, Button, CircularProgress, IconButton, InputAdornment, OutlinedInput,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography,
+} from '@mui/material';
+import {
+  ArrowLeftOutlined, CloseCircleOutlined, DeleteOutlined, EditOutlined, EyeOutlined,
+  InboxOutlined, LeftOutlined, PlusOutlined, PrinterOutlined, RightOutlined, SearchOutlined,
+} from '@ant-design/icons';
+import { api, errMsg, notifyError } from '../api/client';
 import { resources, permFor } from '../config/resources';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm, useToast } from '../context/FeedbackContext';
@@ -11,13 +18,11 @@ import FormModal from '../components/FormModal';
 import StatusControl from '../components/StatusControl';
 import Forbidden from '../components/Forbidden';
 import ExportMenu from '../components/ExportMenu';
+import MainCard from '../components/MainCard';
 import { fetchAll, exportCSV, exportXLSX } from '../utils/export';
-import { SkeletonLines, SkeletonTable, Spinner, useDelayed } from '../components/Loading';
-import { notifyError } from '../api/client';
+import { SkeletonLines, SkeletonTable, useDelayed } from '../components/Loading';
 
-// Kolom yang tidak ditampilkan di list: ID, foreign key, dan id pembuat
 const HIDDEN_AUTO = /^id$|_id$|_by$/;
-// Menyembunyikan field teknis di halaman detail, sesuai detailHide di config
 const visibleFields = (data, hide = []) =>
   hide.length ? Object.fromEntries(Object.entries(data).filter(([k]) => !hide.includes(k))) : data;
 
@@ -32,7 +37,6 @@ function autoColumns(row, hasStatus) {
     .map(c => ({ key: c, label: label(c) }));
 }
 
-// Nama dokumen untuk judul dialog dan toast
 const rowLabel = row =>
   row.po_number || row.so_number || row.gr_number || row.payment_number || row.code || row.name || `#${row.id}`;
 
@@ -49,9 +53,8 @@ export default function ResourcePage() {
   const { key, id } = useParams();
   const { can } = useAuth();
   const r = resources[key];
-  if (!r) return <p>Resource tidak ditemukan.</p>;
+  if (!r) return <Alert severity="warning">Resource tidak ditemukan.</Alert>;
   if (!can(permFor(key, 'read'))) return <Forbidden />;
-  // key di sini memastikan state di-reset saat pindah modul
   return id
     ? <Detail key={`${key}-${id}`} k={key} r={r} id={id} />
     : <List key={key} k={key} r={r} />;
@@ -81,7 +84,6 @@ function List({ k, r }) {
   const canRemove = Boolean(r.remove) && can(permFor(k, 'delete'));
   const canStatus = hasStatus && can(permFor(k, 'update'));
 
-  // Kata kunci berubah: kembali ke halaman pertama
   useEffect(() => { setPage(1); }, [qd]);
 
   useEffect(() => {
@@ -125,12 +127,11 @@ function List({ k, r }) {
     }
   };
 
-  // Ekspor mengambil semua data sesuai kata kunci pencarian, bukan hanya halaman ini
-  const exportList = async fmt => {
+  const exportList = async format => {
     const all = await fetchAll(r.path, { q: qd || undefined });
     if (!all.length) throw new Error('Tidak ada data untuk diekspor');
     const cols = r.listColumns || autoColumns(all[0], hasStatus);
-    if (fmt === 'csv') exportCSV(all, cols, r.title);
+    if (format === 'csv') exportCSV(all, cols, r.title);
     else await exportXLSX([{ name: r.title, rows: all, columns: cols }], r.title);
   };
 
@@ -139,42 +140,50 @@ function List({ k, r }) {
 
   let content;
   if (r.list === false) {
-    content = <p className="muted">{canCreate ? 'Klik "Tambah" untuk membuat data baru.' : 'Tidak ada data untuk ditampilkan.'}</p>;
+    content = (
+      <Typography variant="body1" color="text.secondary" sx={{ p: 3 }}>
+        {canCreate ? 'Klik "Tambah" untuk membuat data baru.' : 'Tidak ada data untuk ditampilkan.'}
+      </Typography>
+    );
   } else if (rows.length === 0 && busy) {
     content = <SkeletonTable rows={6} cols={5} />;
   } else if (rows.length === 0 && loaded) {
-    content = qd ? (
-      <div className="empty">
-        <Inbox size={28} />
-        <b>Tidak ada hasil</b>
-        <span>Coba kata kunci lain untuk "{qd}".</span>
-      </div>
-    ) : (
-      <div className="empty">
-        <Inbox size={28} />
-        <b>Belum ada data</b>
-        {canCreate && <button onClick={() => setModal({})}>+ Tambah pertama</button>}
-      </div>
+    content = (
+      <Stack alignItems="center" spacing={1} sx={{ py: 7, px: 2, textAlign: 'center' }}>
+        <InboxOutlined style={{ fontSize: 36, opacity: 0.45 }} />
+        <Typography variant="h5">{qd ? 'Tidak ada hasil' : 'Belum ada data'}</Typography>
+        {qd ? (
+          <Typography variant="body2" color="text.secondary">
+            Coba kata kunci lain untuk "{qd}".
+          </Typography>
+        ) : (
+          canCreate && (
+            <Button variant="contained" size="small" startIcon={<PlusOutlined />} onClick={() => setModal({})} sx={{ mt: 1 }}>
+              Tambah pertama
+            </Button>
+          )
+        )}
+      </Stack>
     );
   } else if (rows.length === 0) {
     content = null;
   } else {
     content = (
-      <div className={`table-wrap${busy ? ' dimmed' : ''}`}>
-        <table>
-          <thead>
-            <tr>
-              {columns.map(c => <th key={c.key}>{c.label}</th>)}
-              {hasStatus && <th className="col-fit">{canStatus ? 'Ubah status' : 'Status'}</th>}
-              <th className="col-actions">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
+      <TableContainer sx={{ opacity: busy ? 0.55 : 1, transition: 'opacity 0.15s ease' }}>
+        <Table>
+          <TableHead>
+            <TableRow>
+              {columns.map(c => <TableCell key={c.key}>{c.label}</TableCell>)}
+              {hasStatus && <TableCell>{canStatus ? 'Ubah status' : 'Status'}</TableCell>}
+              <TableCell align="right">Aksi</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {rows.map(row => (
-              <tr key={row.id}>
-                {columns.map(c => <td key={c.key}>{fmt(row[c.key])}</td>)}
+              <TableRow key={row.id} hover>
+                {columns.map(c => <TableCell key={c.key}>{fmt(row[c.key])}</TableCell>)}
                 {hasStatus && (
-                  <td className="col-fit">
+                  <TableCell>
                     {canStatus ? (
                       <StatusControl
                         basePath={r.path}
@@ -186,90 +195,145 @@ function List({ k, r }) {
                         onChanged={() => setRefresh(x => x + 1)}
                       />
                     ) : (
-                      <span className="muted">{row.status}</span>
+                      <Typography variant="body2" color="text.secondary">{row.status}</Typography>
                     )}
-                  </td>
+                  </TableCell>
                 )}
-                <td className="col-actions">
-                  <div className="actions">
+                <TableCell align="right">
+                  <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                     {r.detail && (
-                      <Link to={`/r/${k}/${row.id}`} className="act act-view" title="Lihat detail">
-                        <Eye size={15} /> Detail
-                      </Link>
+                      <Tooltip title="Lihat detail">
+                        <IconButton component={Link} to={`/r/${k}/${row.id}`} size="small" color="primary">
+                          <EyeOutlined />
+                        </IconButton>
+                      </Tooltip>
                     )}
                     {PRINTABLE.includes(k) && (
-                      <button className="act act-print" onClick={() => window.open(`/print/${k}/${row.id}`, '_blank')}>
-                        <Printer size={15} /> PDF
-                      </button>
+                      <Tooltip title="Cetak PDF">
+                        <IconButton size="small" onClick={() => window.open(`/print/${k}/${row.id}`, '_blank')}>
+                          <PrinterOutlined />
+                        </IconButton>
+                      </Tooltip>
                     )}
                     {canUpdate && (
-                      <button className="act act-edit" title="Edit data" onClick={() => setModal({ row })}>
-                        <Pencil size={15} /> Edit
-                      </button>
+                      <Tooltip title="Edit data">
+                        <IconButton size="small" color="info" onClick={() => setModal({ row })}>
+                          <EditOutlined />
+                        </IconButton>
+                      </Tooltip>
                     )}
                     {canRemove && (
-                      <button
-                        className="act act-del"
-                        title="Hapus data"
-                        disabled={deletingId === row.id}
-                        onClick={() => remove(row)}
-                      >
-                        {deletingId === row.id ? <Spinner size={13} /> : <Trash2 size={15} />} Hapus
-                      </button>
+                      <Tooltip title="Hapus data">
+                        <span>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={deletingId === row.id}
+                            onClick={() => remove(row)}
+                          >
+                            {deletingId === row.id ? <CircularProgress size={14} color="inherit" /> : <DeleteOutlined />}
+                          </IconButton>
+                        </span>
+                      </Tooltip>
                     )}
-                  </div>
-                </td>
-              </tr>
+                  </Stack>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableContainer>
     );
   }
 
   return (
-    <>
-      <div className="topbar">
-        <h2>{r.title}</h2>
-        {canCreate && <button onClick={() => setModal({})}>+ Tambah</button>}
-      </div>
+    <Stack spacing={2}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
+        <Typography variant="h2">{r.title}</Typography>
+        {canCreate && (
+          <Button variant="contained" startIcon={<PlusOutlined />} onClick={() => setModal({})}>
+            Tambah
+          </Button>
+        )}
+      </Stack>
 
-      <div className="card">
+      <MainCard contentSX={{ p: 0 }}>
         {r.list !== false && (
-          <div className="table-tools">
-            <div className="tbl-search">
-              <Search size={16} />
-              <input
-                value={q}
-                onChange={e => setQ(e.target.value)}
-                placeholder={`Cari ${r.title.toLowerCase()}...`}
-                aria-label="Cari data"
-              />
-              {q && (
-                <button className="tbl-clear" onClick={() => setQ('')} aria-label="Hapus pencarian">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            alignItems={{ xs: 'stretch', sm: 'center' }}
+            sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}
+          >
+            <OutlinedInput
+              size="small"
+              value={q}
+              onChange={e => setQ(e.target.value)}
+              placeholder={`Cari ${r.title.toLowerCase()}...`}
+              inputProps={{ 'aria-label': 'Cari data' }}
+              sx={{ flex: { sm: '0 1 320px' } }}
+              startAdornment={
+                <InputAdornment position="start" sx={{ color: 'text.secondary' }}>
+                  <SearchOutlined />
+                </InputAdornment>
+              }
+              endAdornment={
+                q ? (
+                  <InputAdornment position="end">
+                    <IconButton size="small" onClick={() => setQ('')} aria-label="Hapus pencarian">
+                      <CloseCircleOutlined />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null
+              }
+            />
             <ExportMenu onExport={exportList} disabled={!meta || rows.length === 0} />
             {qd && meta && (
-              <span className="muted">{meta.total} hasil untuk "{qd}"</span>
+              <Typography variant="body2" color="text.secondary">
+                {meta.total} hasil untuk "{qd}"
+              </Typography>
             )}
-          </div>
+          </Stack>
         )}
 
-        {err && <p className="error">{err}</p>}
+        {err && <Alert severity="error" sx={{ m: 2 }}>{err}</Alert>}
         {content}
 
         {meta && r.list !== false && (
-          <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
-            {busy && <Spinner size={14} />}
-            <span className="muted">Total {meta.total} • Halaman {page} / {totalPages}</span>
-            <button className="ghost" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}>‹ Prev</button>
-            <button className="ghost" disabled={page >= totalPages || loading} onClick={() => setPage(p => p + 1)}>Next ›</button>
-          </div>
+          <Stack
+            direction="row"
+            justifyContent="flex-end"
+            alignItems="center"
+            spacing={1.5}
+            sx={{ p: 1.75, borderTop: '1px solid', borderColor: 'divider' }}
+          >
+            {busy && <CircularProgress size={14} />}
+            <Typography variant="body2" color="text.secondary">
+              Total {meta.total} • Halaman {page} / {totalPages}
+            </Typography>
+            <Button
+              variant="outlined"
+              color="secondary"
+              size="small"
+              startIcon={<LeftOutlined />}
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(p => p - 1)}
+            >
+              Prev
+            </Button>
+            <Button
+              variant="outlined"
+              color="secondary"
+              size="small"
+              endIcon={<RightOutlined />}
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage(p => p + 1)}
+            >
+              Next
+            </Button>
+          </Stack>
         )}
-      </div>
+      </MainCard>
 
       {modal && (
         <FormModal
@@ -284,7 +348,7 @@ function List({ k, r }) {
           }}
         />
       )}
-    </>
+    </Stack>
   );
 }
 
@@ -313,10 +377,19 @@ function Detail({ k, r, id }) {
   }, [r.path, id, refresh]);
 
   return (
-    <>
-      <div className="topbar">
-        <Link to={`/r/${k}`} className="back-link">← Kembali ke {r.title}</Link>
-        <div className="row">
+    <Stack spacing={2}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
+        <Button
+          component={Link}
+          to={`/r/${k}`}
+          variant="text"
+          color="secondary"
+          startIcon={<ArrowLeftOutlined />}
+        >
+          Kembali ke {r.title}
+        </Button>
+
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
           {r.statuses && data && (
             canUpdate ? (
               <StatusControl
@@ -328,24 +401,33 @@ function Detail({ k, r, id }) {
                 onChanged={() => setRefresh(x => x + 1)}
               />
             ) : (
-              <span className="muted">Status: {data.status}</span>
+              <Typography variant="body2" color="text.secondary">Status: {data.status}</Typography>
             )
           )}
           {PRINTABLE.includes(k) && data && (
-            <button className="ghost" onClick={() => window.open(`/print/${k}/${id}`, '_blank')}>
-              <Printer size={15} /> Cetak PDF
-            </button>
+            <Button
+              variant="outlined"
+              color="secondary"
+              startIcon={<PrinterOutlined />}
+              onClick={() => window.open(`/print/${k}/${id}`, '_blank')}
+            >
+              Cetak PDF
+            </Button>
           )}
-          {canUpdate && data && <button onClick={() => setEdit(true)}>Edit</button>}
-        </div>
-      </div>
+          {canUpdate && data && (
+            <Button variant="contained" startIcon={<EditOutlined />} onClick={() => setEdit(true)}>
+              Edit
+            </Button>
+          )}
+        </Stack>
+      </Stack>
 
-      {err && <div className="card"><p className="error">{err}</p></div>}
-      {!data && !err && busy && <div className="card"><SkeletonLines /></div>}
+      {err && <Alert severity="error">{err}</Alert>}
+      {!data && !err && busy && <MainCard><SkeletonLines /></MainCard>}
       {data && (
-        <div className={busy ? 'dimmed' : ''}>
+        <Box sx={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s ease' }}>
           <DetailView data={visibleFields(data, r.detailHide)} color={color} />
-        </div>
+        </Box>
       )}
 
       {edit && (
@@ -360,6 +442,6 @@ function Detail({ k, r, id }) {
           }}
         />
       )}
-    </>
+    </Stack>
   );
 }

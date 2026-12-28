@@ -1,12 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Package, Users, ClipboardList, ShoppingCart, AlertTriangle } from 'lucide-react';
+import ReactApexChart from 'react-apexcharts';
+import {
+  Box, Chip, List, ListItemButton, ListItemText, Stack, Typography,
+} from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import {
+  AppstoreOutlined, FileTextOutlined, RightOutlined, ShoppingCartOutlined,
+  TeamOutlined, WarningOutlined,
+} from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { resources } from '../config/resources';
 import { formatDate } from '../utils/date';
 import { label } from '../components/DataView';
 import { SkeletonLines } from '../components/Loading';
+import MainCard from '../components/MainCard';
+import AnalyticEcommerce from '../components/AnalyticEcommerce';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const rp = n => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
@@ -18,7 +28,15 @@ const greet = () => {
   return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
 };
 
-// Susun total per bulan dari detail laporan penjualan (kolom tanggal dan total)
+const STATUS_COLOR = {
+  draft: 'default',
+  confirmed: 'primary',
+  received: 'success',
+  delivered: 'success',
+  paid: 'success',
+  cancelled: 'error',
+};
+
 function buildMonthly(details) {
   const sums = Array(12).fill(0);
   (Array.isArray(details) ? details : []).forEach(row => {
@@ -32,6 +50,7 @@ function buildMonthly(details) {
 }
 
 export default function Dashboard() {
+  const theme = useTheme();
   const { user, can } = useAuth();
   const [kpi, setKpi] = useState(null);
   const [recent, setRecent] = useState({ so: [], po: [] });
@@ -69,139 +88,332 @@ export default function Dashboard() {
   }, []);
 
   const cards = [
-    { key: 'prod', label: 'Produk', to: '/r/products', icon: Package, c: '#2563eb', perm: 'products:read' },
-    { key: 'cust', label: 'Pelanggan', to: '/r/customers', icon: Users, c: '#0891b2', perm: 'customers:read' },
-    { key: 'po', label: 'Purchase Order', to: '/r/purchase-orders', icon: ClipboardList, c: '#7c3aed', perm: 'purchases:read' },
-    { key: 'so', label: 'Sales Order', to: '/r/sales-orders', icon: ShoppingCart, c: '#059669', perm: 'sales:read' },
+    { key: 'prod', label: 'Total Produk', to: '/r/products', icon: <AppstoreOutlined />, color: 'primary', perm: 'products:read' },
+    { key: 'cust', label: 'Total Pelanggan', to: '/r/customers', icon: <TeamOutlined />, color: 'info', perm: 'customers:read' },
+    { key: 'po', label: 'Purchase Order', to: '/r/purchase-orders', icon: <FileTextOutlined />, color: 'warning', perm: 'purchases:read' },
+    { key: 'so', label: 'Sales Order', to: '/r/sales-orders', icon: <ShoppingCartOutlined />, color: 'success', perm: 'sales:read' },
   ].filter(c => can(c.perm));
 
   const hasChart = monthly.some(m => m.value > 0);
-  const maxVal = Math.max(1, ...monthly.map(m => m.value));
+  const year = new Date().getFullYear();
+
+  const chartOptions = useMemo(() => ({
+    chart: {
+      type: 'bar',
+      toolbar: { show: false },
+      fontFamily: theme.typography.fontFamily,
+      background: 'transparent',
+    },
+    plotOptions: {
+      bar: {
+        columnWidth: '48%',
+        borderRadius: 5,
+        borderRadiusApplication: 'end',
+      },
+    },
+    dataLabels: { enabled: false },
+    colors: [theme.palette.primary.main],
+    fill: {
+      type: 'gradient',
+      gradient: {
+        shade: theme.palette.mode === 'dark' ? 'dark' : 'light',
+        type: 'vertical',
+        opacityFrom: 0.95,
+        opacityTo: 0.65,
+        stops: [0, 100],
+      },
+    },
+    xaxis: {
+      categories: monthly.map(m => m.label),
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      labels: { style: { colors: theme.palette.text.secondary, fontSize: '12px' } },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: theme.palette.text.secondary, fontSize: '11px' },
+        formatter: val => (val >= 1_000_000 ? `${(val / 1_000_000).toFixed(1)}jt` : val >= 1_000 ? `${(val / 1_000).toFixed(0)}rb` : val),
+      },
+    },
+    grid: {
+      borderColor: theme.palette.divider,
+      strokeDashArray: 4,
+    },
+    tooltip: {
+      theme: theme.palette.mode,
+      y: { formatter: val => rp(val) },
+    },
+  }), [monthly, theme]);
 
   return (
-    <>
-      <section className="hero">
-        <div>
-          <p>{formatDate(new Date().toISOString())}</p>
-          <h2>{greet()}, {user?.username}</h2>
-          <p>Ringkasan aktivitas bisnis Anda hari ini.</p>
-        </div>
-        <span className="role-badge">{user?.role}</span>
-      </section>
+    <Stack spacing={2.5}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        spacing={1}
+      >
+        <Box>
+          <Typography variant="caption" color="text.secondary">
+            {formatDate(new Date().toISOString())}
+          </Typography>
+          <Typography variant="h2" sx={{ mt: 0.25 }}>
+            {greet()}, {user?.username}
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Ringkasan aktivitas bisnis Anda hari ini.
+          </Typography>
+        </Box>
+        <Chip
+          label={user?.role}
+          color="primary"
+          size="small"
+          sx={{
+            fontWeight: 600,
+            px: 1,
+            bgcolor: alpha(theme.palette.primary.main, 0.12),
+            color: theme.palette.primary.main,
+          }}
+        />
+      </Stack>
 
-      <div className="kpi-grid">
-        {cards.map((c, i) => {
-          const Icon = c.icon;
-          const val = kpi?.[c.key];
-          return (
-            <Link to={c.to} key={c.key} className="kpi" style={{ '--c': c.c, '--d': `${i * 60}ms` }}>
-              <div className="kpi-icon"><Icon size={20} /></div>
-              <div>
-                <span>{c.label}</span>
-                <b>{val ?? <span className="skeleton" style={{ width: 48, height: 20, display: 'inline-block' }} />}</b>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      {summary.length > 0 && (
-        <div className="kpi-grid">
-          {summary.map(([k, v], i) => (
-            <div className="kpi plain" key={k} style={{ '--d': `${i * 60}ms` }}>
-              <div>
-                <span>{label(k)}</span>
-                <b>{isMoney(k) && typeof v === 'number' ? rp(v) : v}</b>
-              </div>
-            </div>
+      {cards.length > 0 && (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: `repeat(${Math.min(4, cards.length)}, 1fr)` },
+            gap: 2,
+          }}
+        >
+          {cards.map(c => (
+            <Box key={c.key} component={Link} to={c.to} sx={{ textDecoration: 'none', color: 'inherit' }}>
+              <AnalyticEcommerce
+                title={c.label}
+                count={kpi ? kpi[c.key].toLocaleString('id-ID') : '0'}
+                loading={!kpi}
+                icon={c.icon}
+                color={c.color}
+                extra="Klik untuk membuka modul"
+                sx={{
+                  '&:hover': {
+                    borderColor: 'primary.light',
+                    boxShadow: theme.customShadows.z1,
+                    transform: 'translateY(-1px)',
+                  },
+                }}
+              />
+            </Box>
           ))}
-        </div>
+        </Box>
       )}
 
-      <div className="dash-grid">
-        <section className="card">
-          <div className="card-title">
-            <h4>Penjualan {new Date().getFullYear()}</h4>
-          </div>
+      {summary.length > 0 && (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(auto-fit, minmax(220px, 1fr))' },
+            gap: 2,
+          }}
+        >
+          {summary.map(([k, v]) => (
+            <AnalyticEcommerce
+              key={k}
+              title={label(k)}
+              count={isMoney(k) && typeof v === 'number' ? rp(v) : String(v ?? '-')}
+            />
+          ))}
+        </Box>
+      )}
+
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', lg: can('inventory:read') ? '2fr 1fr' : '1fr' },
+          gap: 2,
+        }}
+      >
+        <MainCard
+          title={`Penjualan ${year}`}
+          secondary={
+            can('reports:read') ? (
+              <Typography
+                component={Link}
+                to="/reports/sales"
+                variant="caption"
+                color="primary.main"
+                sx={{ textDecoration: 'none', fontWeight: 600 }}
+              >
+                Detail laporan <RightOutlined style={{ fontSize: 10 }} />
+              </Typography>
+            ) : null
+          }
+        >
           {!hasChart ? (
-            <p className="muted">Belum ada data penjualan tahun ini.</p>
+            <Box sx={{ py: 8, textAlign: 'center' }}>
+              <Typography variant="body1" color="text.secondary">
+                Belum ada data penjualan tahun ini.
+              </Typography>
+            </Box>
           ) : (
-            <div className="bars">
-              {monthly.map((m, i) => (
-                <div className="bar-col" key={m.label} title={`${m.label}: ${rp(m.value)}`}>
-                  <div
-                    className="bar"
-                    style={{ height: `${(m.value / maxVal) * 100}%`, animationDelay: `${i * 40}ms` }}
-                  />
-                  <span>{m.label}</span>
-                </div>
-              ))}
-            </div>
+            <ReactApexChart
+              options={chartOptions}
+              series={[{ name: 'Penjualan', data: monthly.map(m => m.value) }]}
+              type="bar"
+              height={290}
+            />
           )}
-        </section>
+        </MainCard>
 
         {can('inventory:read') && (
-          <section className="card">
-            <div className="card-title">
-              <h4><AlertTriangle size={16} className="warn-dot" /> Stok menipis</h4>
-              <Link to="/r/inventory">Lihat</Link>
-            </div>
+          <MainCard
+            title={
+              <Stack direction="row" spacing={1} alignItems="center">
+                <WarningOutlined style={{ color: theme.palette.warning.main }} />
+                <Typography variant="h5">Stok menipis</Typography>
+              </Stack>
+            }
+            secondary={
+              <Typography
+                component={Link}
+                to="/r/inventory"
+                variant="caption"
+                color="primary.main"
+                sx={{ textDecoration: 'none', fontWeight: 600 }}
+              >
+                Lihat
+              </Typography>
+            }
+            contentSX={{ p: lowStock.length ? 0 : 2.5 }}
+          >
             {!kpi ? (
-              <SkeletonLines />
+              <Box sx={{ p: 2.5 }}><SkeletonLines /></Box>
             ) : lowStock.length === 0 ? (
-              <p className="muted">Semua stok di atas 5 unit.</p>
+              <Typography variant="body1" color="text.secondary">
+                Semua stok di atas 5 unit.
+              </Typography>
             ) : (
-              <div className="mini-list">
+              <List disablePadding>
                 {lowStock.slice(0, 6).map((x, i) => (
-                  <div className="mini-row" key={i}>
-                    <b>{x.product_name || x.name || `Produk #${x.product_id}`}</b>
-                    <span className="qty-low">{x.quantity}</span>
-                  </div>
+                  <ListItemButton
+                    key={i}
+                    component={Link}
+                    to="/r/inventory"
+                    divider={i < Math.min(lowStock.length, 6) - 1}
+                    sx={{ px: 2.25, py: 1.25 }}
+                  >
+                    <ListItemText
+                      primary={x.product_name || x.name || `Produk #${x.product_id}`}
+                      primaryTypographyProps={{ variant: 'subtitle1', noWrap: true }}
+                    />
+                    <Chip
+                      size="small"
+                      label={x.quantity}
+                      color="error"
+                      sx={{
+                        fontWeight: 700,
+                        bgcolor: alpha(theme.palette.error.main, 0.12),
+                        color: theme.palette.error.main,
+                      }}
+                    />
+                  </ListItemButton>
                 ))}
-              </div>
+              </List>
             )}
-          </section>
+          </MainCard>
         )}
-      </div>
+      </Box>
 
-      <div className="two-col">
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
+          gap: 2,
+        }}
+      >
         {can('sales:read') && (
-          <RecentCard title="Sales Order terbaru" to="/r/sales-orders" rows={recent.so}
-            numKey="so_number" nameKey="customer_name" loaded={!!kpi} />
+          <RecentCard
+            title="Sales Order terbaru"
+            to="/r/sales-orders"
+            rows={recent.so}
+            numKey="so_number"
+            nameKey="customer_name"
+            loaded={!!kpi}
+          />
         )}
         {can('purchases:read') && (
-          <RecentCard title="Purchase Order terbaru" to="/r/purchase-orders" rows={recent.po}
-            numKey="po_number" nameKey="supplier_name" loaded={!!kpi} />
+          <RecentCard
+            title="Purchase Order terbaru"
+            to="/r/purchase-orders"
+            rows={recent.po}
+            numKey="po_number"
+            nameKey="supplier_name"
+            loaded={!!kpi}
+          />
         )}
-      </div>
-    </>
+      </Box>
+    </Stack>
   );
 }
 
 function RecentCard({ title, to, rows, numKey, nameKey, loaded }) {
+  const theme = useTheme();
+
   return (
-    <section className="card">
-      <div className="card-title">
-        <h4>{title}</h4>
-        <Link to={to}>Lihat semua</Link>
-      </div>
+    <MainCard
+      title={title}
+      secondary={
+        <Typography
+          component={Link}
+          to={to}
+          variant="caption"
+          color="primary.main"
+          sx={{ textDecoration: 'none', fontWeight: 600 }}
+        >
+          Lihat semua
+        </Typography>
+      }
+      contentSX={{ p: loaded && rows.length ? 0 : 2.5 }}
+    >
       {!loaded ? (
         <SkeletonLines />
       ) : rows.length === 0 ? (
-        <p className="muted">Belum ada data.</p>
+        <Typography variant="body1" color="text.secondary">
+          Belum ada data.
+        </Typography>
       ) : (
-        <div className="mini-list">
-          {rows.map(r => (
-            <Link key={r.id} to={`${to}/${r.id}`} className="mini-row">
-              <div>
-                <b>{r[numKey]}</b>
-                <small>{r[nameKey] || '-'}</small>
-              </div>
-              <span className="status-pill">{r.status}</span>
-            </Link>
-          ))}
-        </div>
+        <List disablePadding>
+          {rows.map((r, i) => {
+            const cKey = STATUS_COLOR[r.status] || 'default';
+            const cMain = cKey === 'default' ? theme.palette.text.secondary : theme.palette[cKey].main;
+            return (
+              <ListItemButton
+                key={r.id}
+                component={Link}
+                to={`${to}/${r.id}`}
+                divider={i < rows.length - 1}
+                sx={{ px: 2.25, py: 1.25 }}
+              >
+                <ListItemText
+                  primary={r[numKey]}
+                  secondary={r[nameKey] || '-'}
+                  primaryTypographyProps={{ variant: 'subtitle1' }}
+                  secondaryTypographyProps={{ variant: 'caption' }}
+                />
+                <Chip
+                  size="small"
+                  label={r.status}
+                  sx={{
+                    fontWeight: 600,
+                    textTransform: 'capitalize',
+                    bgcolor: alpha(cMain, 0.12),
+                    color: cMain,
+                  }}
+                />
+              </ListItemButton>
+            );
+          })}
+        </List>
       )}
-    </section>
+    </MainCard>
   );
 }

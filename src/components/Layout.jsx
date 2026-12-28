@@ -1,55 +1,69 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, ChevronDown, ChevronLeft, ChevronRight, BarChart3, Layers,
-  Users, Database, ShoppingBag, Warehouse, ShoppingCart, Landmark,
-  UserRound, ShieldCheck, Package, Tags, Ruler, Handshake, Truck,
-  ClipboardList, PackageCheck, ArrowLeftRight, SlidersHorizontal,
-  BookOpen, FileText, CreditCard, Receipt, Wallet, ScrollText, Scale,
-} from 'lucide-react';
+  Box, Collapse, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText,
+  Stack, Tooltip, Typography, useMediaQuery,
+} from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import {
+  DashboardOutlined, DownOutlined, BarChartOutlined, TeamOutlined, DatabaseOutlined,
+  ShoppingOutlined, ShopOutlined, ShoppingCartOutlined, BankOutlined, UserOutlined,
+  SafetyCertificateOutlined, AppstoreOutlined, TagsOutlined, ColumnWidthOutlined,
+  SolutionOutlined, CarOutlined, FileTextOutlined, CarryOutOutlined, SwapOutlined,
+  SlidersOutlined, BookOutlined, AuditOutlined, CreditCardOutlined, AccountBookOutlined,
+  WalletOutlined, HistoryOutlined, ReconciliationOutlined,
+} from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { resources, menu, permFor } from '../config/resources';
 import Avatar from './Avatar';
+import Logo from './Logo';
 import Topbar from './Topbar';
 
+export const DRAWER_WIDTH = 260;
+export const MINI_DRAWER_WIDTH = 64;
+
 const GROUP_ICONS = {
-  'Pengguna': Users,
-  'Master Data': Database,
-  'Pengadaan': ShoppingBag,
-  'Inventori': Warehouse,
-  'Penjualan': ShoppingCart,
-  'Keuangan': Landmark,
+  Pengguna: TeamOutlined,
+  'Master Data': DatabaseOutlined,
+  Pengadaan: ShoppingOutlined,
+  Inventori: ShopOutlined,
+  Penjualan: ShoppingCartOutlined,
+  Keuangan: BankOutlined,
 };
 
 const ITEM_ICONS = {
-  users: UserRound,
-  roles: ShieldCheck,
-  products: Package,
-  'product-categories': Tags,
-  units: Ruler,
-  customers: Handshake,
-  suppliers: Truck,
-  'purchase-orders': ClipboardList,
-  'goods-receipts': PackageCheck,
-  inventory: Warehouse,
-  'stock-movements': ArrowLeftRight,
-  'stock-adjustments': SlidersHorizontal,
-  'sales-orders': ShoppingCart,
-  accounts: BookOpen,
-  'journal-entries': FileText,
-  payments: CreditCard,
-  'accounts-payable': Receipt,
-  'accounts-receivable': Wallet,
-  'opening-balance': Scale,
+  users: UserOutlined,
+  roles: SafetyCertificateOutlined,
+  products: AppstoreOutlined,
+  'product-categories': TagsOutlined,
+  units: ColumnWidthOutlined,
+  customers: SolutionOutlined,
+  suppliers: CarOutlined,
+  'purchase-orders': FileTextOutlined,
+  'goods-receipts': CarryOutOutlined,
+  inventory: ShopOutlined,
+  'stock-movements': SwapOutlined,
+  'stock-adjustments': SlidersOutlined,
+  'sales-orders': ShoppingCartOutlined,
+  accounts: BookOutlined,
+  'journal-entries': ReconciliationOutlined,
+  payments: CreditCardOutlined,
+  'accounts-payable': AccountBookOutlined,
+  'accounts-receivable': WalletOutlined,
+  'opening-balance': AuditOutlined,
 };
 
 const SIDEBAR_KEY = 'erp_sidebar_collapsed';
 const GROUPS_KEY = 'erp_sidebar_groups';
 
 export default function Layout() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, can } = useAuth();
   const { pathname } = useLocation();
+
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1');
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(GROUPS_KEY)) || {};
@@ -58,8 +72,9 @@ export default function Layout() {
     }
   });
 
-  // Grup yang memuat halaman aktif
   const activeGroup = menu.find(g => g.items.some(k => pathname.startsWith(`/r/${k}`)))?.group;
+  const mini = !isMobile && collapsed;
+  const currentWidth = mini ? MINI_DRAWER_WIDTH : DRAWER_WIDTH;
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0');
@@ -69,121 +84,291 @@ export default function Layout() {
     localStorage.setItem(GROUPS_KEY, JSON.stringify(openGroups));
   }, [openGroups]);
 
-  // Saat berpindah ke halaman di grup yang tertutup (misalnya lewat Ctrl+K), buka grup tersebut
   useEffect(() => {
     if (activeGroup) {
       setOpenGroups(o => (o[activeGroup] ? o : { ...o, [activeGroup]: true }));
     }
   }, [activeGroup]);
 
-  // Grup yang belum pernah diatur: tertutup, kecuali grup halaman aktif
+  useEffect(() => {
+    if (isMobile) setMobileOpen(false);
+  }, [pathname, isMobile]);
+
   const isOpen = group => openGroups[group] ?? group === activeGroup;
   const toggleGroup = group => setOpenGroups(o => ({ ...o, [group]: !isOpen(group) }));
 
-  // Sembunyikan modul yang tidak punya izin read, lalu grup yang jadi kosong
   const visibleMenu = menu
     .map(g => ({ ...g, items: g.items.filter(k => can(permFor(k, 'read'))) }))
     .filter(g => g.items.length > 0);
   const canReports = can('reports:read');
+  const canAudit = can('audit:read');
 
-  return (
-    <div className={`layout${collapsed ? ' collapsed' : ''}`}>
-      <aside>
-        <div className="brand">
-          <div className="brand-mark"><Layers size={18} /></div>
-          <div className="brand-text">
-            <b>Small ERP</b>
-            <small>Manajemen bisnis</small>
-          </div>
-          <button
-            className="icon-btn"
-            onClick={() => setCollapsed(c => !c)}
-            title={collapsed ? 'Buka sidebar' : 'Tutup sidebar'}
-          >
-            {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-          </button>
-        </div>
+  const handleToggleDrawer = () => {
+    if (isMobile) setMobileOpen(o => !o);
+    else setCollapsed(c => !c);
+  };
 
-        <nav className="side-nav">
-          <NavLink to="/" end className="nav-item" title="Dashboard">
-            <LayoutDashboard size={18} />
-            {!collapsed && <span>Dashboard</span>}
-          </NavLink>
+  const navItemSx = selected => ({
+    minHeight: 38,
+    px: mini ? 1.5 : 2,
+    py: 0.75,
+    mx: mini ? 0.75 : 1,
+    mb: 0.25,
+    borderRadius: 1,
+    justifyContent: mini ? 'center' : 'flex-start',
+    color: selected ? 'primary.main' : 'text.primary',
+    bgcolor: selected ? 'primary.lighter' : 'transparent',
+    borderRight: selected && !mini ? '2px solid' : 'none',
+    borderColor: 'primary.main',
+    '&:hover': {
+      bgcolor: selected ? 'primary.lighter' : 'action.hover',
+    },
+    '& .MuiListItemIcon-root': {
+      color: selected ? 'primary.main' : 'text.secondary',
+      minWidth: mini ? 0 : 30,
+      fontSize: 16,
+      justifyContent: 'center',
+    },
+  });
+
+  const renderNavLink = (to, label, IconComp, end = false) => {
+    const isActive = end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+    const item = (
+      <ListItemButton
+        key={to}
+        component={NavLink}
+        to={to}
+        end={end}
+        selected={isActive}
+        sx={navItemSx(isActive)}
+      >
+        <ListItemIcon><IconComp /></ListItemIcon>
+        {!mini && (
+          <ListItemText
+            primary={label}
+            primaryTypographyProps={{
+              variant: 'body1',
+              fontWeight: isActive ? 600 : 400,
+              noWrap: true,
+            }}
+          />
+        )}
+      </ListItemButton>
+    );
+    return mini ? (
+      <Tooltip key={to} title={label} placement="right">
+        {item}
+      </Tooltip>
+    ) : item;
+  };
+
+  const drawerContent = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Box
+        sx={{
+          height: 60,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: mini ? 'center' : 'flex-start',
+          px: mini ? 0 : 2.5,
+          flexShrink: 0,
+        }}
+      >
+        <Box component={NavLink} to="/" sx={{ textDecoration: 'none', color: 'inherit' }}>
+          <Logo collapsed={mini} />
+        </Box>
+      </Box>
+
+      <Box
+        sx={{
+          flex: 1,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          py: 1,
+        }}
+      >
+        <List component="nav" disablePadding>
+          {!mini && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 2.5, py: 0.75, display: 'block', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}
+            >
+              Navigasi
+            </Typography>
+          )}
+          {renderNavLink('/', 'Dashboard', DashboardOutlined, true)}
 
           {visibleMenu.map(g => {
-            const GroupIcon = GROUP_ICONS[g.group] || Database;
+            const GroupIcon = GROUP_ICONS[g.group] || DatabaseOutlined;
             const open = isOpen(g.group);
-            const show = open || collapsed;
             return (
-              <div className="nav-group" key={g.group}>
-                <button className="group-head" onClick={() => toggleGroup(g.group)} title={g.group}>
-                  <GroupIcon size={18} />
-                  {!collapsed && (
-                    <>
-                      <span>{g.group}</span>
-                      <ChevronDown size={16} className={`chev${open ? ' open' : ''}`} />
-                    </>
-                  )}
-                </button>
+              <Box key={g.group} sx={{ mt: 0.75 }}>
+                {!mini ? (
+                  <ListItemButton
+                    onClick={() => toggleGroup(g.group)}
+                    sx={{
+                      mx: 1,
+                      px: 1.5,
+                      py: 0.65,
+                      borderRadius: 1,
+                      color: activeGroup === g.group ? 'primary.main' : 'text.secondary',
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 28, fontSize: 15, color: 'inherit' }}>
+                      <GroupIcon />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={g.group}
+                      primaryTypographyProps={{
+                        variant: 'caption',
+                        fontWeight: 600,
+                        sx: { textTransform: 'uppercase', letterSpacing: '0.04em' },
+                      }}
+                    />
+                    <DownOutlined
+                      style={{
+                        fontSize: 10,
+                        transition: 'transform 0.2s ease',
+                        transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                      }}
+                    />
+                  </ListItemButton>
+                ) : (
+                  <Divider sx={{ my: 0.75, mx: 1.25 }} />
+                )}
 
-                <div className={`collapse${show ? ' show' : ''}`}>
-                  <div className="collapse-inner">
-                    <div className="nav-items">
-                      {g.items.map((k, i) => {
-                        const Icon = ITEM_ICONS[k] || Package;
-                        return (
-                          <NavLink
-                            key={k}
-                            to={`/r/${k}`}
-                            className="nav-item"
-                            title={resources[k].title}
-                            style={{ '--d': `${i * 40}ms` }}
-                          >
-                            <Icon size={16} />
-                            {!collapsed && <span>{resources[k].title}</span>}
-                          </NavLink>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                <Collapse in={open || mini} timeout="auto" unmountOnExit={false}>
+                  <List disablePadding sx={{ mt: 0.25 }}>
+                    {g.items.map(k => {
+                      const Icon = ITEM_ICONS[k] || AppstoreOutlined;
+                      return renderNavLink(`/r/${k}`, resources[k].title, Icon);
+                    })}
+                  </List>
+                </Collapse>
+              </Box>
             );
           })}
 
-          {canReports && (
-            <div className="nav-group">
-              <NavLink to="/reports" className="nav-item" title="Laporan">
-                <BarChart3 size={18} />
-                {!collapsed && <span>Laporan</span>}
-              </NavLink>
-            </div>
+          {(canReports || canAudit) && (
+            <Box sx={{ mt: 1 }}>
+              {!mini ? (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ px: 2.5, py: 0.75, display: 'block', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}
+                >
+                  Analitik & Sistem
+                </Typography>
+              ) : (
+                <Divider sx={{ my: 0.75, mx: 1.25 }} />
+              )}
+              {canReports && renderNavLink('/reports', 'Laporan', BarChartOutlined)}
+              {canAudit && renderNavLink('/audit', 'Audit log', HistoryOutlined)}
+            </Box>
           )}
-          {can('audit:read') && (
-            <div className="nav-group">
-              <NavLink to="/audit" className="nav-item" title="Audit log">
-                <ScrollText size={18} />
-                {!collapsed && <span>Audit log</span>}
-              </NavLink>
-            </div>
-          )}
-        </nav>
+        </List>
+      </Box>
 
-        <NavLink to="/profile" className="side-user" title="Profil saya">
-          <Avatar name={user?.username} size={34} />
-          <div>
-            <b>{user?.username}</b>
-            <small>{user?.role}</small>
-          </div>
-        </NavLink>
-      </aside>
+      <Divider />
+      <Box sx={{ p: mini ? 1 : 1.5, flexShrink: 0 }}>
+        <Tooltip title={mini ? `${user?.username} (${user?.role})` : ''} placement="right">
+          <ListItemButton
+            component={NavLink}
+            to="/profile"
+            sx={{
+              borderRadius: 1.5,
+              px: mini ? 0 : 1.25,
+              py: 0.9,
+              justifyContent: mini ? 'center' : 'flex-start',
+              bgcolor: 'action.hover',
+            }}
+          >
+            <Avatar name={user?.username} size={32} />
+            {!mini && (
+              <Stack spacing={0} sx={{ ml: 1.25, minWidth: 0 }}>
+                <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  {user?.username}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {user?.role}
+                </Typography>
+              </Stack>
+            )}
+          </ListItemButton>
+        </Tooltip>
+      </Box>
+    </Box>
+  );
 
-      <div className="content">
-        <Topbar />
-        <main>
-          <Outlet />
-        </main>
-      </div>
-    </div>
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Topbar
+        drawerWidth={currentWidth}
+        collapsed={collapsed}
+        isMobile={isMobile}
+        onToggleDrawer={handleToggleDrawer}
+      />
+
+      {isMobile ? (
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          ModalProps={{ keepMounted: true }}
+          sx={{
+            '& .MuiDrawer-paper': {
+              width: DRAWER_WIDTH,
+              boxSizing: 'border-box',
+              borderRight: '1px solid',
+              borderColor: 'divider',
+            },
+          }}
+        >
+          {drawerContent}
+        </Drawer>
+      ) : (
+        <Drawer
+          variant="permanent"
+          sx={{
+            width: currentWidth,
+            flexShrink: 0,
+            transition: theme.transitions.create('width', {
+              easing: theme.transitions.easing.sharp,
+              duration: theme.transitions.duration.shorter,
+            }),
+            '& .MuiDrawer-paper': {
+              width: currentWidth,
+              boxSizing: 'border-box',
+              borderRight: '1px solid',
+              borderColor: 'divider',
+              transition: theme.transitions.create('width', {
+                easing: theme.transitions.easing.sharp,
+                duration: theme.transitions.duration.shorter,
+              }),
+              overflowX: 'hidden',
+            },
+          }}
+        >
+          {drawerContent}
+        </Drawer>
+      )}
+
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          pt: '80px',
+          pb: 3,
+          px: { xs: 2, sm: 2.5, md: 3 },
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2.5,
+        }}
+      >
+        <Outlet />
+      </Box>
+    </Box>
   );
 }

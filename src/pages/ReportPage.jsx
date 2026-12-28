@@ -1,29 +1,35 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Calendar, ChevronRight, TrendingUp, ShoppingBag, Warehouse,
-  ArrowLeftRight, Receipt, Wallet, Banknote, BarChart3, Scale,
-} from 'lucide-react';
+  Alert, Box, Button, CircularProgress, Skeleton, Stack, TextField, Typography,
+} from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import {
+  AccountBookOutlined, ArrowLeftOutlined, AuditOutlined, BarChartOutlined, CalendarOutlined,
+  DollarOutlined, RightOutlined, RiseOutlined, ShopOutlined, ShoppingOutlined,
+  SwapOutlined, WalletOutlined,
+} from '@ant-design/icons';
 import { api, errMsg } from '../api/client';
 import { reports } from '../config/resources';
 import DataView, { fmt, label } from '../components/DataView';
-import { SkeletonTable, Spinner, useDelayed } from '../components/Loading';
+import { SkeletonTable, useDelayed } from '../components/Loading';
 import { useAuth } from '../context/AuthContext';
 import Forbidden from '../components/Forbidden';
 import ExportMenu from '../components/ExportMenu';
+import MainCard from '../components/MainCard';
 import { exportCSV, exportXLSX } from '../utils/export';
 import { getReportParams } from '../utils/report';
 
 const META = {
-  sales: { icon: TrendingUp, color: '#2563eb', desc: 'Ringkasan order penjualan dan pendapatan' },
-  purchases: { icon: ShoppingBag, color: '#7c3aed', desc: 'Ringkasan pembelian dari supplier' },
-  inventory: { icon: Warehouse, color: '#0891b2', desc: 'Posisi saldo stok seluruh produk' },
-  'stock-movements': { icon: ArrowLeftRight, color: '#059669', desc: 'Keluar-masuk stok per periode' },
-  'accounts-payable': { icon: Receipt, color: '#dc2626', desc: 'Daftar hutang ke supplier' },
-  'accounts-receivable': { icon: Wallet, color: '#d97706', desc: 'Daftar piutang dari pelanggan' },
-  'cash-flow': { icon: Banknote, color: '#16a34a', desc: 'Arus kas masuk dan keluar' },
-  'profit-loss': { icon: BarChart3, color: '#db2777', desc: 'Pendapatan dikurangi beban' },
-  'balance-sheet': { icon: Scale, color: '#4f46e5', desc: 'Aset, liabilitas, dan ekuitas' },
+  sales: { icon: RiseOutlined, color: '#1677ff', desc: 'Ringkasan order penjualan dan pendapatan' },
+  purchases: { icon: ShoppingOutlined, color: '#722ed1', desc: 'Ringkasan pembelian dari supplier' },
+  inventory: { icon: ShopOutlined, color: '#13c2c2', desc: 'Posisi saldo stok seluruh produk' },
+  'stock-movements': { icon: SwapOutlined, color: '#059669', desc: 'Keluar-masuk stok per periode' },
+  'accounts-payable': { icon: AccountBookOutlined, color: '#ff4d4f', desc: 'Daftar hutang ke supplier' },
+  'accounts-receivable': { icon: WalletOutlined, color: '#d97706', desc: 'Daftar piutang dari pelanggan' },
+  'cash-flow': { icon: DollarOutlined, color: '#52c41a', desc: 'Arus kas masuk dan keluar' },
+  'profit-loss': { icon: BarChartOutlined, color: '#eb2f96', desc: 'Pendapatan dikurangi beban' },
+  'balance-sheet': { icon: AuditOutlined, color: '#2f54eb', desc: 'Aset, liabilitas, dan ekuitas' },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -38,38 +44,81 @@ export default function ReportPage() {
 }
 
 function Index() {
+  const theme = useTheme();
+
   return (
-    <>
-      <div className="page-head">
-        <h2>Laporan</h2>
-        <p className="muted">Pilih laporan untuk melihat data</p>
-      </div>
-      <div className="report-grid">
-        {reports.map((r, i) => {
+    <Stack spacing={2.5}>
+      <Box>
+        <Typography variant="h2">Laporan</Typography>
+        <Typography variant="body1" color="text.secondary">
+          Pilih laporan untuk melihat data dan mengekspor ke CSV atau Excel.
+        </Typography>
+      </Box>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' },
+          gap: 2,
+        }}
+      >
+        {reports.map(r => {
           const m = META[r.slug] || {};
-          const Icon = m.icon || BarChart3;
+          const Icon = m.icon || BarChartOutlined;
+          const color = m.color || theme.palette.primary.main;
           return (
-            <Link
+            <Box
               key={r.slug}
+              component={Link}
               to={`/reports/${r.slug}`}
-              className="report-card"
-              style={{ '--c': m.color || '#2563eb', '--d': `${i * 60}ms` }}
+              sx={{ textDecoration: 'none', color: 'inherit' }}
             >
-              <div className="report-icon"><Icon size={22} /></div>
-              <div>
-                <h4>{r.title}</h4>
-                <p className="muted">{m.desc}</p>
-              </div>
-              <ChevronRight size={18} className="report-arrow" />
-            </Link>
+              <MainCard
+                contentSX={{ p: 2.25 }}
+                sx={{
+                  height: '100%',
+                  transition: 'border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease',
+                  '&:hover': {
+                    borderColor: color,
+                    boxShadow: theme.customShadows.z1,
+                    transform: 'translateY(-1px)',
+                  },
+                }}
+              >
+                <Stack direction="row" spacing={1.75} alignItems="center">
+                  <Box
+                    sx={{
+                      width: 46,
+                      height: 46,
+                      flexShrink: 0,
+                      borderRadius: 1.75,
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: 20,
+                      color,
+                      bgcolor: alpha(color, theme.palette.mode === 'dark' ? 0.18 : 0.1),
+                    }}
+                  >
+                    <Icon />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="h5" noWrap>{r.title}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                      {m.desc}
+                    </Typography>
+                  </Box>
+                  <RightOutlined style={{ fontSize: 12, opacity: 0.5 }} />
+                </Stack>
+              </MainCard>
+            </Box>
           );
         })}
-      </div>
-    </>
+      </Box>
+    </Stack>
   );
 }
 
 function Detail({ report }) {
+  const theme = useTheme();
   const [start, setStart] = useState(`${new Date().getFullYear()}-01-01`);
   const [end, setEnd] = useState(today());
   const [data, setData] = useState(null);
@@ -78,7 +127,8 @@ function Detail({ report }) {
 
   const busy = useDelayed(loading, 200);
   const m = META[report.slug] || {};
-  const Icon = m.icon || BarChart3;
+  const Icon = m.icon || BarChartOutlined;
+  const color = m.color || theme.palette.primary.main;
   const isBalanceSheet = report.slug === 'balance-sheet';
 
   useEffect(() => {
@@ -102,8 +152,8 @@ function Detail({ report }) {
   const rest = isObj(data)
     ? Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'summary'))
     : data;
-  // Setiap tabel di laporan menjadi satu sheet Excel. CSV hanya memuat tabel utama.
-  const exportReport = async fmt => {
+
+  const exportReport = async format => {
     const sheets = [];
     if (isObj(data?.summary)) {
       sheets.push({
@@ -122,70 +172,128 @@ function Detail({ report }) {
     });
     if (!sheets.length) throw new Error('Tidak ada data untuk diekspor');
 
-    if (fmt === 'xlsx') return exportXLSX(sheets, report.slug);
+    if (format === 'xlsx') return exportXLSX(sheets, report.slug);
     const main = sheets.find(s => s.name !== 'Ringkasan') || sheets[0];
     return exportCSV(main.rows, main.columns, report.slug);
   };
 
   return (
-    <>
-      <div className="report-hero" style={{ '--c': m.color || '#2563eb' }}>
-        <Link to="/reports" className="back"><ArrowLeft size={16} /> Semua laporan</Link>
-        <div className="hero-main">
-          <div className="report-icon hero-icon"><Icon size={28} /></div>
-          <div>
-            <h2>{report.title}</h2>
-            <p>{m.desc}</p>
-          </div>
-        </div>
-      </div>
+    <Stack spacing={2.25}>
+      <MainCard
+        contentSX={{ p: 2.5 }}
+        sx={{
+          borderTop: `3px solid ${color}`,
+          background:
+            `linear-gradient(135deg, ${alpha(color, theme.palette.mode === 'dark' ? 0.16 : 0.08)} 0%, ${theme.palette.background.paper} 65%)`,
+        }}
+      >
+        <Stack spacing={1.5}>
+          <Box>
+            <Button
+              component={Link}
+              to="/reports"
+              variant="text"
+              size="small"
+              color="secondary"
+              startIcon={<ArrowLeftOutlined />}
+              sx={{ px: 0.5 }}
+            >
+              Semua laporan
+            </Button>
+          </Box>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Box
+              sx={{
+                width: 52,
+                height: 52,
+                borderRadius: 2,
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 24,
+                color,
+                bgcolor: alpha(color, 0.14),
+                flexShrink: 0,
+              }}
+            >
+              <Icon />
+            </Box>
+            <Box>
+              <Typography variant="h2">{report.title}</Typography>
+              <Typography variant="body1" color="text.secondary">{m.desc}</Typography>
+            </Box>
+          </Stack>
+        </Stack>
+      </MainCard>
 
-      <div className="card filter-bar">
-        <Calendar size={18} className="muted" />
-        {!isBalanceSheet && (
-          <>
-            <input aria-label="Tanggal mulai" type="date" value={start} onChange={e => setStart(e.target.value)} />
-            <span className="muted">s/d</span>
-          </>
-        )}
-        {isBalanceSheet && <span className="muted">Per tanggal</span>}
-        <input type="date" value={end} onChange={e => setEnd(e.target.value)} />
-        <ExportMenu onExport={exportReport} disabled={!data} />
-        {busy && <Spinner size={16} />}
-      </div>
+      <MainCard contentSX={{ p: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap">
+          <CalendarOutlined style={{ color: theme.palette.text.secondary }} />
+          {!isBalanceSheet && (
+            <>
+              <TextField
+                size="small"
+                type="date"
+                label="Tanggal mulai"
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ 'aria-label': 'Tanggal mulai' }}
+                value={start}
+                onChange={e => setStart(e.target.value)}
+              />
+              <Typography variant="body2" color="text.secondary">s/d</Typography>
+            </>
+          )}
+          <TextField
+            size="small"
+            type="date"
+            label={isBalanceSheet ? 'Per tanggal' : 'Tanggal akhir'}
+            InputLabelProps={{ shrink: true }}
+            value={end}
+            onChange={e => setEnd(e.target.value)}
+          />
+          <ExportMenu onExport={exportReport} disabled={!data} />
+          {busy && <CircularProgress size={16} />}
+        </Stack>
+      </MainCard>
 
-      {err && <div className="card error">{err}</div>}
+      {err && <Alert severity="error">{err}</Alert>}
 
       {!data && busy && (
         <>
-          <div className="stat-grid">
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 2 }}>
             {Array.from({ length: 4 }).map((_, i) => (
-              <div className="stat-tile" key={i}>
-                <span className="skeleton" style={{ width: '60%' }} />
-                <span className="skeleton" style={{ width: '40%', height: 20 }} />
-              </div>
+              <MainCard key={i} contentSX={{ p: 2 }}>
+                <Skeleton width="60%" />
+                <Skeleton width="45%" height={30} />
+              </MainCard>
             ))}
-          </div>
-          <div className="card"><SkeletonTable rows={5} cols={4} /></div>
+          </Box>
+          <MainCard contentSX={{ p: 0 }}><SkeletonTable rows={5} cols={4} /></MainCard>
         </>
       )}
 
       {summary.length > 0 && (
-        <div className={`stat-grid${busy ? ' dimmed' : ''}`}>
-          {summary.map(([k, v], i) => (
-            <div className="stat-tile" key={k} style={{ '--d': `${i * 60}ms` }}>
-              <span className="muted">{label(k)}</span>
-              <b>{fmt(v)}</b>
-            </div>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
+            gap: 2,
+            opacity: busy ? 0.6 : 1,
+          }}
+        >
+          {summary.map(([k, v]) => (
+            <MainCard key={k} contentSX={{ p: 2 }}>
+              <Typography variant="caption" color="text.secondary">{label(k)}</Typography>
+              <Typography variant="h4" sx={{ mt: 0.5 }}>{fmt(v)}</Typography>
+            </MainCard>
           ))}
-        </div>
+        </Box>
       )}
 
       {rest && (
-        <div className={`card${busy ? ' dimmed' : ''}`}>
+        <MainCard sx={{ opacity: busy ? 0.6 : 1 }}>
           <DataView data={rest} />
-        </div>
+        </MainCard>
       )}
-    </>
+    </Stack>
   );
 }

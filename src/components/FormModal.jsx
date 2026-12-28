@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
+  DialogTitle, Divider, FormControl, FormControlLabel, IconButton, InputLabel, MenuItem,
+  Paper, Select, Stack, TextField, Tooltip, Typography,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { CloseOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { api, errMsg } from '../api/client';
 import { resources } from '../config/resources';
 import { applyLineFieldChange } from '../utils/form';
-import { Spinner } from './Loading';
 
 const flatten = (fs, out = []) => {
   fs.forEach(f => { out.push(f); if (f.fields) flatten(f.fields, out); });
@@ -32,24 +38,33 @@ const toPayload = (f, val) => {
   return val;
 };
 
-function FieldInput({ f, value, parentValue, onChange, opts }) {
+function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) {
   if (f.type === 'permissions') {
     const list = opts.permissions || [];
     const toggle = id => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id]);
 
-    if (opts.permError) return <span className="error">{opts.permError}</span>;
-    if (!opts.permLoaded) return <span className="muted">Memuat permission...</span>;
-    if (!list.length) return <span className="muted">Belum ada permission.</span>;
+    if (opts.permError) return <Alert severity="error">{opts.permError}</Alert>;
+    if (!opts.permLoaded) return <Typography variant="body2" color="text.secondary">Memuat permission...</Typography>;
+    if (!list.length) return <Typography variant="body2" color="text.secondary">Belum ada permission.</Typography>;
 
     return (
-      <div className="perm-grid">
-        {list.map(p => (
-          <label key={p.id} className="perm-item">
-            <input type="checkbox" checked={value.includes(p.id)} onChange={() => toggle(p.id)} />
-            <span>{p.name}</span>
-          </label>
-        ))}
-      </div>
+      <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, maxHeight: 240, overflowY: 'auto' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 0.5 }}>
+          {list.map(p => (
+            <FormControlLabel
+              key={p.id}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={value.includes(p.id)}
+                  onChange={() => toggle(p.id)}
+                />
+              }
+              label={<Typography variant="body2">{p.name}</Typography>}
+            />
+          ))}
+        </Box>
+      </Paper>
     );
   }
 
@@ -73,31 +88,58 @@ function FieldInput({ f, value, parentValue, onChange, opts }) {
     }
 
     return (
-      <select
-        value={value ?? ''}
-        onChange={e => onChange(e.target.value)}
-        required={f.required}
-        disabled={!!f.refBy && !ref}
-      >
-        <option value="">{placeholder}</option>
-        {list.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      <FormControl fullWidth size="small" required={f.required} disabled={!!f.refBy && !ref}>
+        <InputLabel shrink>{f.label}{loading ? ' ...' : ''}</InputLabel>
+        <Select
+          displayEmpty
+          label={`${f.label}${loading ? ' ...' : ''}`}
+          value={value ?? ''}
+          onChange={e => onChange(e.target.value)}
+        >
+          <MenuItem value="">
+            <Typography variant="body2" color="text.secondary">{placeholder}</Typography>
+          </MenuItem>
+          {list.map(o => (
+            <MenuItem key={o.value} value={o.value}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
     );
   }
 
   if (f.type === 'textarea') {
-    return <textarea rows={2} value={value ?? ''} onChange={e => onChange(e.target.value)} />;
+    return (
+      <TextField
+        fullWidth
+        size="small"
+        multiline
+        rows={2}
+        label={f.label}
+        required={f.required}
+        value={value ?? ''}
+        onChange={e => onChange(e.target.value)}
+        InputLabelProps={{ shrink: true }}
+      />
+    );
   }
 
   return (
-    <input
+    <TextField
+      fullWidth
+      size="small"
       type={f.type || 'text'}
-      step={f.type === 'number' ? 'any' : undefined}
-      value={value ?? ''}
+      label={`${f.label}${f.readOnly ? ' (otomatis)' : ''}`}
       required={f.required}
-      readOnly={!!f.readOnly}
-      style={f.readOnly ? { background: 'var(--input-ro-bg, #f3f4f6)', cursor: 'not-allowed', color: 'var(--muted, #666)' } : undefined}
+      value={value ?? ''}
       onChange={f.readOnly ? undefined : e => onChange(e.target.value)}
+      InputLabelProps={{ shrink: true }}
+      inputProps={{
+        step: f.type === 'number' ? 'any' : undefined,
+        readOnly: !!f.readOnly,
+      }}
+      sx={f.readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover', cursor: 'not-allowed' } } : undefined}
     />
   );
 }
@@ -113,9 +155,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
   const [err, setErr] = useState('');
   const fillReq = useRef(0);
 
-  // Ambil data pilihan statis dan permission sekali saat modal dibuka
   useEffect(() => {
-    // Permission: list role tidak memuat permission, jadi ambil detail tiap role
     const loadPermissions = async f => {
       try {
         const { data } = await api.get(resources.roles.path, { params: { per_page: 100 } });
@@ -127,13 +167,11 @@ export default function FormModal({ r, row, onClose, onSaved }) {
               .catch(() => null)
           )
         );
-
         const map = new Map();
         details.forEach(d => d?.permissions?.forEach(p => map.set(p.id, p)));
         const all = [...map.values()].sort((a, b) => a.id - b.id);
         setOpts(o => ({ ...o, permissions: all, permLoaded: true, permError: '' }));
 
-        // Saat edit, centang permission milik role yang sedang dibuka
         if (isEdit) {
           const current = details.find(d => d?.id === row.id);
           if (current?.permissions) {
@@ -149,14 +187,13 @@ export default function FormModal({ r, row, onClose, onSaved }) {
       if (f.optionsFrom) {
         api.get(resources[f.optionsFrom].path, { params: { per_page: 100 } })
           .then(({ data }) => setOpts(o => ({ ...o, [f.optionsFrom]: data.data || [] })))
-          .catch(() => { });
+          .catch(() => {});
       }
       if (f.type === 'permissions') loadPermissions(f);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Pilihan bergantung (refBy) diambil ulang setiap kali jenis di field induk berubah
   const parentTypes = flatten(fields)
     .filter(f => f.refBy)
     .map(f => v[f.dependsOn] || '')
@@ -176,7 +213,6 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parentTypes]);
 
-  // Isi baris (lines) otomatis dari detail data yang dipilih
   const fillLines = async (f, val) => {
     const { path, target, map } = f.onSelect;
     const reqId = ++fillReq.current;
@@ -197,7 +233,6 @@ export default function FormModal({ r, row, onClose, onSaved }) {
   const setField = (name, val) => {
     setV(s => {
       const next = { ...s, [name]: val };
-      // Kosongkan field yang bergantung pada field ini, misalnya referensi saat jenis berubah
       flatten(fields).forEach(f => { if (f.dependsOn === name) next[f.name] = ''; });
       return next;
     });
@@ -205,7 +240,6 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     if (f?.onSelect && val !== '') fillLines(f, val);
   };
 
-  // Versi setLine yang sadar onLineSelect: fetch data dari API lalu isi field lain dalam baris
   const setLineField = useCallback((lineName, sf, i, val) => {
     setV(s => ({
       ...s,
@@ -238,7 +272,6 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     setErr('');
     const payload = Object.fromEntries(fields.map(f => [f.name, toPayload(f, v[f.name])]));
 
-    // Validasi khusus resource, misalnya saldo harus seimbang
     const problem = r.validate?.(payload);
     if (problem) {
       setErr(problem);
@@ -256,99 +289,180 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     }
   };
 
+  const toneColor = tone => (tone === 'ok' ? 'success' : tone === 'bad' ? 'error' : 'info');
+
   return (
-    <div className="overlay" onClick={onClose}>
-      <form className="modal stack" onClick={e => e.stopPropagation()} onSubmit={submit}>
-        <h3>{isEdit ? 'Edit' : 'Tambah'} {r.title}</h3>
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+      <form onSubmit={submit}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>{isEdit ? 'Edit' : 'Tambah'} {r.title}</span>
+          <IconButton size="small" onClick={onClose} aria-label="Tutup">
+            <CloseOutlined />
+          </IconButton>
+        </DialogTitle>
+        <Divider />
 
-        <div className="grid">
-          {fields.filter(f => f.type !== 'lines').map(f => (
-            <label key={f.name} style={f.type === 'permissions' ? { gridColumn: '1 / -1' } : undefined}>
-              <span className="field-label">
-                {f.label}{f.required && ' *'}
-                {filling === f.name && <Spinner size={12} />}
-              </span>
-              <FieldInput
-                f={f}
-                value={v[f.name]}
-                parentValue={f.dependsOn ? v[f.dependsOn] : undefined}
-                opts={opts}
-                onChange={val => setField(f.name, val)}
-              />
-            </label>
-          ))}
-        </div>
-
-        {fields.filter(f => f.type === 'lines').map(f => (
-          <fieldset key={f.name} className="stack" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12 }}>
-            <legend>{f.label}</legend>
-            {f.helpText && <p className="muted">{f.helpText}</p>}
-            {v[f.name].map((ln, i) => (
-              <div className={`line${f.rowLayout ? ` line-${f.rowLayout}` : ''}`} key={i}>
-                {f.rowLayout === 'opening-balance' && (
-                  <div className="line-heading">
-                    <strong>Akun {i + 1}</strong>
-                    <button
-                      type="button"
-                      className="danger line-remove"
-                      onClick={() => delLine(f.name, i)}
-                      disabled={v[f.name].length <= f.minRows}
-                      aria-label={`Hapus akun ${i + 1}`}
-                      title={v[f.name].length <= f.minRows ? 'Saldo awal membutuhkan minimal dua akun' : 'Hapus akun'}
-                    >
-                      ×
-                    </button>
-                  </div>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 2.5 }}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+              gap: 2,
+            }}
+          >
+            {fields.filter(f => f.type !== 'lines').map(f => (
+              <Box
+                key={f.name}
+                sx={f.type === 'permissions' || f.type === 'textarea' ? { gridColumn: '1 / -1' } : undefined}
+              >
+                {f.type === 'permissions' && (
+                  <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
+                    {f.label}{f.required ? ' *' : ''}
+                  </Typography>
                 )}
-                {f.fields.map(sf => {
-                  const loadKey = `${f.name}.${i}`;
-                  const isAutoFilled = !!sf.readOnly;
-                  const isLoading = lineLoading[loadKey];
+                <FieldInput
+                  f={f}
+                  value={v[f.name]}
+                  parentValue={f.dependsOn ? v[f.dependsOn] : undefined}
+                  opts={opts}
+                  loading={filling === f.name}
+                  onChange={val => setField(f.name, val)}
+                />
+              </Box>
+            ))}
+          </Box>
+
+          {fields.filter(f => f.type === 'lines').map(f => (
+            <Paper key={f.name} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+              <Stack spacing={1.5}>
+                <Box>
+                  <Typography variant="subtitle1">{f.label}</Typography>
+                  {f.helpText && (
+                    <Typography variant="caption" color="text.secondary">
+                      {f.helpText}
+                    </Typography>
+                  )}
+                </Box>
+
+                {v[f.name].map((ln, i) => {
+                  const isOpeningBalance = f.rowLayout === 'opening-balance';
+                  const isLoading = lineLoading[`${f.name}.${i}`];
                   return (
-                    <label key={sf.name} style={isAutoFilled ? { opacity: isLoading ? 0.5 : 1 } : undefined}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        {sf.label}
-                        {isAutoFilled && <span style={{ fontSize: 10, color: 'var(--muted, #888)', fontWeight: 400 }}>(otomatis)</span>}
-                        {isLoading && <Spinner size={11} />}
-                      </span>
-                      <FieldInput
-                        f={{ ...sf, readOnly: isAutoFilled }}
-                        value={ln[sf.name]}
-                        opts={opts}
-                        onChange={val => setLineField(f.name, sf, i, val)}
-                      />
-                    </label>
+                    <Paper
+                      key={i}
+                      variant="outlined"
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 1.5,
+                        bgcolor: theme => alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.04 : 0.02),
+                      }}
+                    >
+                      {isOpeningBalance && (
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.25 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                            Akun {i + 1}
+                          </Typography>
+                          <Tooltip title={v[f.name].length <= f.minRows ? 'Saldo awal membutuhkan minimal dua akun' : 'Hapus akun'}>
+                            <span>
+                              <IconButton
+                                size="small"
+                                color="error"
+                                disabled={v[f.name].length <= f.minRows}
+                                onClick={() => delLine(f.name, i)}
+                                aria-label={`Hapus akun ${i + 1}`}
+                              >
+                                <DeleteOutlined />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        </Stack>
+                      )}
+
+                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
+                        <Box
+                          sx={{
+                            flex: 1,
+                            display: 'grid',
+                            gridTemplateColumns: {
+                              xs: '1fr',
+                              sm: isOpeningBalance
+                                ? 'minmax(200px, 2fr) 1fr 1fr'
+                                : `repeat(${f.fields.length}, minmax(120px, 1fr))`,
+                            },
+                            gap: 1.25,
+                            opacity: isLoading ? 0.6 : 1,
+                          }}
+                        >
+                          {f.fields.map(sf => (
+                            <FieldInput
+                              key={sf.name}
+                              f={{ ...sf, readOnly: !!sf.readOnly }}
+                              value={ln[sf.name]}
+                              opts={opts}
+                              onChange={val => setLineField(f.name, sf, i, val)}
+                            />
+                          ))}
+                        </Box>
+
+                        {!isOpeningBalance && (
+                          <Tooltip title={`Hapus baris ${i + 1}`}>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => delLine(f.name, i)}
+                              aria-label={`Hapus baris ${i + 1}`}
+                            >
+                              <DeleteOutlined />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </Stack>
+                    </Paper>
                   );
                 })}
-                {f.rowLayout !== 'opening-balance' && (
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => delLine(f.name, i)}
-                    aria-label={`Hapus baris ${i + 1}`}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            ))}
-            {f.footer && (() => {
-              const info = f.footer(v[f.name]);
-              return <div className={`line-footer tone-${info.tone}`}>{info.text}</div>;
-            })()}
-            <div><button type="button" className="ghost" onClick={() => addLine(f)}>+ Tambah baris</button></div>
-          </fieldset>
-        ))}
 
-        {err && <p className="error">{err}</p>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="ghost" onClick={onClose}>Batal</button>
-          <button disabled={saving} className="btn-loading">
-            {saving && <Spinner size={14} />}
+                {f.footer && (() => {
+                  const info = f.footer(v[f.name]);
+                  return (
+                    <Alert severity={toneColor(info.tone)} variant="outlined" sx={{ py: 0.25 }}>
+                      {info.text}
+                    </Alert>
+                  );
+                })()}
+
+                <Box>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="small"
+                    startIcon={<PlusOutlined />}
+                    onClick={() => addLine(f)}
+                  >
+                    Tambah baris
+                  </Button>
+                </Box>
+              </Stack>
+            </Paper>
+          ))}
+
+          {err && <Alert severity="error">{err}</Alert>}
+        </DialogContent>
+
+        <Divider />
+        <DialogActions>
+          <Button type="button" variant="outlined" color="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={saving}
+            startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
+          >
             {saving ? 'Menyimpan...' : 'Simpan'}
-          </button>
-        </div>
+          </Button>
+        </DialogActions>
       </form>
-    </div>
+    </Dialog>
   );
 }

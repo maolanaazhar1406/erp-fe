@@ -1,121 +1,146 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, X, Info, AlertTriangle, Trash2 } from 'lucide-react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import {
+  Alert, AlertTitle, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  Snackbar, Stack, Typography,
+} from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import { DeleteOutlined, InfoCircleOutlined } from '@ant-design/icons';
 
 const ToastCtx = createContext(null);
 const ConfirmCtx = createContext(null);
 
-const ICONS = { success: Check, error: X, info: Info, warning: AlertTriangle };
-
 export function FeedbackProvider({ children }) {
-    const [toasts, setToasts] = useState([]);
-    const [dialog, setDialog] = useState(null);
-    const resolveRef = useRef(null);
+  const [toasts, setToasts] = useState([]);
+  const [dialog, setDialog] = useState(null);
+  const resolveRef = useRef(null);
 
-    const dismiss = useCallback(id => {
-        setToasts(list => list.map(x => (x.id === id ? { ...x, leaving: true } : x)));
-        setTimeout(() => setToasts(list => list.filter(x => x.id !== id)), 250);
-    }, []);
+  const dismiss = useCallback(id => {
+    setToasts(list => list.filter(x => x.id !== id));
+  }, []);
 
-    const push = useCallback((type, message, opts = {}) => {
-        const id = Date.now() + Math.random();
-        setToasts(list => [...list.slice(-3), { id, type, message, title: opts.title, leaving: false }]);
-        const ttl = opts.duration ?? (type === 'error' ? 5200 : 3400);
-        setTimeout(() => dismiss(id), ttl);
-    }, [dismiss]);
+  const push = useCallback((type, message, opts = {}) => {
+    const id = Date.now() + Math.random();
+    const ttl = opts.duration ?? (type === 'error' ? 5200 : 3400);
+    setToasts(list => [...list.slice(-3), { id, type, message, title: opts.title, ttl }]);
+  }, []);
 
-    const toast = useMemo(() => ({
-        success: (m, o) => push('success', m, o),
-        error: (m, o) => push('error', m, o),
-        info: (m, o) => push('info', m, o),
-        warning: (m, o) => push('warning', m, o),
-    }), [push]);
+  const toast = useMemo(() => ({
+    success: (m, o) => push('success', m, o),
+    error: (m, o) => push('error', m, o),
+    info: (m, o) => push('info', m, o),
+    warning: (m, o) => push('warning', m, o),
+  }), [push]);
 
-    // confirm() mengembalikan Promise<boolean>
-    const confirm = useCallback(opts => new Promise(resolve => {
-        resolveRef.current = resolve;
-        setDialog(opts);
-    }), []);
+  const confirm = useCallback(opts => new Promise(resolve => {
+    resolveRef.current = resolve;
+    setDialog(opts);
+  }), []);
 
-    const answer = useCallback(ok => {
-        resolveRef.current?.(ok);
-        resolveRef.current = null;
-        setDialog(null);
-    }, []);
+  const answer = useCallback(ok => {
+    resolveRef.current?.(ok);
+    resolveRef.current = null;
+    setDialog(null);
+  }, []);
 
-    return (
-        <ToastCtx.Provider value={toast}>
-            <ConfirmCtx.Provider value={confirm}>
-                {children}
+  return (
+    <ToastCtx.Provider value={toast}>
+      <ConfirmCtx.Provider value={confirm}>
+        {children}
 
-                <div className="toast-stack" aria-live="polite">
-                    {toasts.map(t => (
-                        <Toast key={t.id} t={t} onClose={() => dismiss(t.id)} />
-                    ))}
-                </div>
-
-                {dialog && <ConfirmDialog d={dialog} onAnswer={answer} />}
-            </ConfirmCtx.Provider>
-        </ToastCtx.Provider>
-    );
-}
-
-function Toast({ t, onClose }) {
-    const Icon = ICONS[t.type] || Info;
-    return (
-        <div
-            className={`toast toast-${t.type}${t.leaving ? ' leaving' : ''}`}
-            role={t.type === 'error' ? 'alert' : 'status'}
+        <Box
+          aria-live="polite"
+          sx={{
+            position: 'fixed',
+            bottom: 20,
+            right: 20,
+            zIndex: 2000,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            maxWidth: 380,
+          }}
         >
-            <Icon size={18} />
-            <div className="toast-body">
-                {t.title && <b>{t.title}</b>}
-                <span>{t.message}</span>
-            </div>
-            <button className="toast-x" onClick={onClose} aria-label="Tutup">
-                <X size={14} />
-            </button>
-        </div>
-    );
+          {toasts.map(t => (
+            <Snackbar
+              key={t.id}
+              open
+              autoHideDuration={t.ttl}
+              onClose={(_, reason) => { if (reason !== 'clickaway') dismiss(t.id); }}
+              sx={{ position: 'static', transform: 'none' }}
+            >
+              <Alert
+                severity={t.type}
+                variant="filled"
+                onClose={() => dismiss(t.id)}
+                sx={{ width: '100%', boxShadow: 3, alignItems: 'flex-start' }}
+              >
+                {t.title && <AlertTitle sx={{ mb: 0.25, fontWeight: 600 }}>{t.title}</AlertTitle>}
+                {t.message}
+              </Alert>
+            </Snackbar>
+          ))}
+        </Box>
+
+        {dialog && <ConfirmDialog d={dialog} onAnswer={answer} />}
+      </ConfirmCtx.Provider>
+    </ToastCtx.Provider>
+  );
 }
 
 function ConfirmDialog({ d, onAnswer }) {
-    const okRef = useRef(null);
+  const theme = useTheme();
+  const c = d.danger ? theme.palette.error : theme.palette.primary;
 
-    useEffect(() => {
-        okRef.current?.focus();
-        const onKey = e => { if (e.key === 'Escape') onAnswer(false); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onAnswer]);
-
-    return (
-        <div className="overlay confirm-overlay" onClick={() => onAnswer(false)}>
-            <div
-                className="confirm-box"
-                role="alertdialog"
-                aria-modal="true"
-                onClick={e => e.stopPropagation()}
-            >
-                <div className={`confirm-icon${d.danger ? ' danger' : ''}`}>
-                    {d.danger ? <Trash2 size={22} /> : <Info size={22} />}
-                </div>
-                <h3>{d.title || 'Yakin?'}</h3>
-                {d.message && <p className="muted">{d.message}</p>}
-                <div className="row confirm-actions">
-                    <button className="ghost" onClick={() => onAnswer(false)}>
-                        {d.cancelText || 'Batal'}
-                    </button>
-                    <button
-                        ref={okRef}
-                        className={d.danger ? 'danger' : ''}
-                        onClick={() => onAnswer(true)}
-                    >
-                        {d.confirmText || 'Ya'}
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
+  return (
+    <Dialog
+      open
+      onClose={() => onAnswer(false)}
+      maxWidth="xs"
+      fullWidth
+      aria-labelledby="confirm-dialog-title"
+    >
+      <DialogTitle id="confirm-dialog-title" sx={{ pb: 1 }}>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: 18,
+              color: c.main,
+              bgcolor: alpha(c.main, 0.12),
+              flexShrink: 0,
+            }}
+          >
+            {d.danger ? <DeleteOutlined /> : <InfoCircleOutlined />}
+          </Box>
+          <Typography variant="h4">{d.title || 'Yakin?'}</Typography>
+        </Stack>
+      </DialogTitle>
+      {d.message && (
+        <DialogContent sx={{ pt: 1 }}>
+          <Typography variant="body1" color="text.secondary">
+            {d.message}
+          </Typography>
+        </DialogContent>
+      )}
+      <DialogActions>
+        <Button variant="outlined" color="secondary" onClick={() => onAnswer(false)}>
+          {d.cancelText || 'Batal'}
+        </Button>
+        <Button
+          autoFocus
+          variant="contained"
+          color={d.danger ? 'error' : 'primary'}
+          onClick={() => onAnswer(true)}
+        >
+          {d.confirmText || 'Ya'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
 }
 
 export const useToast = () => useContext(ToastCtx);

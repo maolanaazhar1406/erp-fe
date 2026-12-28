@@ -4,6 +4,16 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ## [Unreleased]
 
+### Changed
+
+- Mengganti template frontend ke gaya **Mantis Free React Admin Template** (`codedthemes/mantis-free-react-admin-template`) berbasis Material UI (MUI) v6, `@ant-design/icons`, font `Public Sans`, dan `react-apexcharts` sambil mempertahankan React 18, Vite 5, React Router 6, serta seluruh fitur ERP.
+- Menambahkan sistem tema `src/themes/` (`palette.js`, `typography.js`, `shadows.js`, `overrides.js`, `index.jsx`) dengan dukungan penuh preferensi mode terang/gelap/sistem, warna aksen dinamis (default biru Mantis `#1677ff`), kepadatan tabel nyaman/ringkas, dan pengaturan animasi.
+- Memigrasikan shell navigasi (`Layout` dengan mini-drawer & drawer mobile, `Topbar` dengan pencarian `Ctrl+K`, `Logo`, `MainCard`, `AnalyticEcommerce`), semua komponen bersama (`FeedbackContext`, `DataView`, `DetailView`, `FormModal`, `StatusControl`, `ExportMenu`, `Loading`, `ErrorBoundary`, `Forbidden`, `Avatar`), serta seluruh halaman (`Login`, `Dashboard` dengan grafik ApexCharts, `ResourcePage`, `ReportPage`, `AuditLog`, `Profile`, `Settings`, `PrintDocument`) ke MUI.
+- Memperbaiki import `notifyError` yang hilang pada `src/components/StatusControl.jsx`.
+- Menambahkan entri `Audit log` ke pencarian menu dan breadcrumb pada `Topbar`.
+- Menyederhanakan `src/index.css` menjadi stylesheet global minimal (preferensi motion, scrollbar, dan gaya cetak A4).
+- Memperbarui `agents.md` dan `README.md` agar mencerminkan arsitektur MUI/Mantis terbaru.
+
 ### Added
 
 - Menambahkan `agents.md` berisi ringkasan arsitektur, perintah kerja, aturan perubahan, dan kewajiban memperbarui changelog.
