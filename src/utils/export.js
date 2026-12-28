@@ -1,4 +1,5 @@
 import { api } from '../api/client';
+import { serializeCSVCell } from './csv';
 
 export const stamp = () => new Date().toISOString().slice(0, 10);
 
@@ -36,7 +37,7 @@ export function toRows(rows, columns) {
 
 export function exportCSV(rows, columns, name) {
     const lines = toRows(rows, columns).map(line =>
-        line.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
+        line.map(serializeCSVCell).join(',')
     );
     // BOM di awal agar Excel membaca UTF-8 dengan benar
     download(

@@ -1,11 +1,10 @@
 import axios from 'axios';
 import { loadingState } from './loading';
+import { getToken, setToken } from './token';
 
-export const TOKEN_KEY = 'erp_token';
+export { getToken, setToken } from './token';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
-
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = t => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
 // Client utama: mengirim cookie refresh, dan access token di header
 export const api = axios.create({ baseURL: BASE_URL, withCredentials: true });
@@ -15,7 +14,7 @@ const raw = axios.create({ baseURL: BASE_URL, withCredentials: true });
 
 // Beberapa request yang gagal bersamaan hanya memicu satu kali refresh
 let refreshing = null;
-export function refreshAccessToken() {
+export function refreshAccessToken({ notifyExpired = true } = {}) {
   if (!refreshing) {
     refreshing = raw.post('/api/v1/auth/refresh')
       .then(({ data }) => {
@@ -25,7 +24,7 @@ export function refreshAccessToken() {
       })
       .catch(err => {
         setToken(null);
-        window.dispatchEvent(new Event('auth:expired'));
+        if (notifyExpired) window.dispatchEvent(new Event('auth:expired'));
         throw err;
       })
       .finally(() => { refreshing = null; });

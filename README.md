@@ -16,7 +16,7 @@ Frontend React untuk **Small ERP System**, aplikasi ERP sederhana untuk pengelol
 
 ## Fitur
 
-- **Autentikasi**: login dengan username dan password. Token JWT disimpan di `localStorage`, dan user otomatis logout jika backend mengembalikan 401.
+- **Autentikasi**: login dengan username dan password. Access token JWT hanya disimpan di memori browser; sesi dipulihkan melalui cookie refresh, dan user otomatis logout jika backend mengembalikan 401.
 - **Dashboard**: status server dan jumlah data utama (user, produk, pelanggan, supplier, PO, SO).
 - **Pengguna & Role**: CRUD user dan role, dengan pemilihan permission memakai checkbox.
 - **Master Data**: produk, kategori produk, satuan (UOM), pelanggan, dan supplier.
@@ -253,7 +253,7 @@ Konfigurasi ini cocok untuk pengujian internal atau server kecil. Untuk pengguna
 
 - Letakkan reverse proxy (Nginx, Caddy, atau Traefik) di depan container untuk HTTPS dan domain.
 - Gunakan domain asli sebagai `VITE_API_BASE_URL` dan tambahkan origin domain tersebut ke CORS backend.
-- Pertimbangkan cookie `HttpOnly` untuk token, karena saat ini token disimpan di `localStorage`.
+- Pastikan backend mengatur cookie refresh dengan `HttpOnly`, `Secure`, `SameSite` yang sesuai, serta perlindungan CSRF. Access token frontend hanya disimpan di memori, tetapi tetap dapat diakses oleh JavaScript yang berjalan pada origin aplikasi.
 
 ## Konfigurasi
 
@@ -340,7 +340,7 @@ Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil
 
 - **Dropdown di form** mengambil pilihan dengan `per_page=100`. Jika data referensi lebih dari 100 baris, sebagian opsi tidak muncul.
 - **Progress bar** hanya menghitung request yang lewat instance `api`. Request dengan `fetch` langsung tidak ikut dihitung.
-- **Token** disimpan di `localStorage`. Ini praktis untuk pengembangan, tetapi pertimbangkan cookie `HttpOnly` untuk produksi.
+- **Access token** hanya disimpan di memori browser dan hilang saat halaman dimuat ulang; aplikasi meminta access token baru melalui cookie refresh. Cookie, CORS, dan perlindungan CSRF perlu dikonfigurasi di backend.
 - **CSS**: `src/index.css` hanya di-import sekali di `main.jsx`. Jangan import ulang di komponen lain.
 
 ## Rencana Pengembangan

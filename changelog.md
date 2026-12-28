@@ -9,3 +9,6 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 - Menambahkan `agents.md` berisi ringkasan arsitektur, perintah kerja, aturan perubahan, dan kewajiban memperbarui changelog.
 - Menambahkan unit test untuk utilitas format tanggal menggunakan `node:test`, tanpa dependency tambahan.
 - Menambahkan perintah `npm test` dan dokumentasi cara menjalankan test.
+- Menetralkan awalan formula spreadsheet pada nilai ekspor CSV, menambahkan tes regresi, dan menyimpan access token hanya di memori browser.
+- Menambahkan `.dockerignore` untuk mencegah `.env`, `.git`, dan dependency lokal masuk ke Docker build context.
+- Memperbarui dokumentasi autentikasi dan keamanan deployment berdasarkan hasil security audit.

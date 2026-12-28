@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getToken, setToken, refreshAccessToken } from '../api/client';
+import { api, setToken, refreshAccessToken } from '../api/client';
 import { useToast } from './FeedbackContext';
 
 const AuthContext = createContext(null);
@@ -13,29 +13,18 @@ function decodeToken(token) {
   }
 }
 
-// Anggap habis jika kurang dari 30 detik lagi
-const expiresSoon = token => {
-  const p = decodeToken(token);
-  return !p?.exp || p.exp * 1000 - 30000 < Date.now();
-};
-
 export function AuthProvider({ children }) {
   const toast = useToast();
-  const [token, setTok] = useState(() => getToken());
+  const [token, setTok] = useState(null);
   const [ready, setReady] = useState(false);
   const user = token ? decodeToken(token) : null;
   const permissions = new Set(user?.permissions || []);
   const can = perm => permissions.has(perm);
 
-  // Saat aplikasi dibuka: jika access token sudah habis, minta yang baru
+  // Access token hanya hidup di memori; pulihkan sesi dari cookie refresh saat aplikasi dibuka.
   useEffect(() => {
     let cancelled = false;
-    const t = getToken();
-    if (!t || !expiresSoon(t)) {
-      setReady(true);
-      return;
-    }
-    refreshAccessToken()
+    refreshAccessToken({ notifyExpired: false })
       .then(n => { if (!cancelled) setTok(n); })
       .catch(() => { if (!cancelled) setTok(null); })
       .finally(() => { if (!cancelled) setReady(true); });

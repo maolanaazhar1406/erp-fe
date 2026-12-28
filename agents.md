@@ -20,7 +20,7 @@ Sebagian besar modul ERP menggunakan halaman resource generik dan konfigurasi pa
 
 ## Cara kerja
 
-- Token akses disimpan menggunakan `localStorage`; Axios menambahkan token ke request dan menangani refresh token setelah respons 401.
+- Token akses hanya disimpan di memori browser; cookie refresh dipakai untuk memulihkan sesi saat aplikasi dibuka dan Axios menangani refresh setelah respons 401.
 - API memakai format respons backend dengan payload di `data` dan metadata paginasi opsional di `meta`.
 - Konfigurasi `VITE_API_BASE_URL` ditanam ke bundle saat build. Default-nya `http://localhost:8080`.
 - Produksi menggunakan multi-stage Docker build dan konfigurasi Nginx untuk fallback SPA.
