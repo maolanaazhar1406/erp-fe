@@ -226,7 +226,7 @@ export const resources = {
       if (lines.length < 2) return 'Saldo awal minimal terdiri dari dua baris akun.';
       if (lines.some(l => !l.account_id)) return 'Setiap baris harus memilih akun.';
       if (lines.some(l => !(l.debit > 0) && !(l.credit > 0))) return 'Setiap baris harus berisi debit atau kredit.';
-      if (lines.some(l => l.debit > 0 && l.credit > 0)) return 'Satu baris hanya boleh berisi debit atau kredit, tidak keduanya.';
+      if (lines.some(l => l.debit > 0 && l.credit > 0)) return 'Satu baris hanya boleh diisi debit atau kredit. Kosongkan sisi lainnya.';
       const d = sum('debit');
       const c = sum('credit');
       if (d !== c) return `Total debit (${fmt(d)}) harus sama dengan total kredit (${fmt(c)}).`;
@@ -236,12 +236,17 @@ export const resources = {
       { name: 'entry_date', label: 'Tanggal saldo awal', type: 'date', required: true },
       { name: 'description', label: 'Keterangan', required: true, default: 'Saldo awal' },
       {
-        name: 'lines', label: 'Saldo per akun', type: 'lines',
+        name: 'lines', label: 'Saldo per akun', type: 'lines', minRows: 2, rowLayout: 'opening-balance',
+        helpText: 'Isi satu sisi saja per akun. Debit dan kredit pada baris yang sama saling mengosongkan.',
         // Ringkasan keseimbangan di bawah baris, berubah saat user mengetik
         footer: rows => {
           const fmt = n => n.toLocaleString('id-ID');
           const d = rows.reduce((s, l) => s + (Number(l.debit) || 0), 0);
           const c = rows.reduce((s, l) => s + (Number(l.credit) || 0), 0);
+          if (rows.length < 2) return { tone: 'bad', text: 'Saldo awal minimal terdiri dari dua baris akun.' };
+          if (rows.some(l => l.debit > 0 && l.credit > 0)) {
+            return { tone: 'bad', text: 'Satu baris hanya boleh diisi debit atau kredit. Kosongkan sisi lainnya.' };
+          }
           if (!d && !c) return { tone: 'muted', text: 'Isi debit dan kredit untuk setiap akun.' };
           if (d === c) return { tone: 'ok', text: `Seimbang • Total ${fmt(d)}` };
           return { tone: 'bad', text: `Belum seimbang • Debit ${fmt(d)} · Kredit ${fmt(c)} · Selisih ${fmt(Math.abs(d - c))}` };
@@ -251,8 +256,8 @@ export const resources = {
             name: 'account_id', label: 'Akun', type: 'select', optionsFrom: 'accounts', required: true,
             optionLabel: o => `${o.code} - ${o.name}`,
           },
-          { name: 'debit', label: 'Debit', type: 'number', default: 0 },
-          { name: 'credit', label: 'Kredit', type: 'number', default: 0 },
+          { name: 'debit', label: 'Debit', type: 'number', default: 0, clearWhenEntered: 'credit' },
+          { name: 'credit', label: 'Kredit', type: 'number', default: 0, clearWhenEntered: 'debit' },
         ],
       },
     ],

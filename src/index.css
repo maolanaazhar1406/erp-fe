@@ -2604,3 +2604,40 @@ table tbody tr:hover td.col-actions {
     color: var(--muted);
     font-weight: 400;
 }
+
+.line-opening-balance {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(120px, 1fr));
+    gap: 12px;
+    align-items: end;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-2);
+}
+
+.line-opening-balance .line-heading {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text);
+}
+
+.line-opening-balance .line-remove {
+    min-width: 32px;
+    padding: 4px 9px;
+    border-radius: 7px;
+}
+
+@media (max-width: 640px) {
+    .line-opening-balance {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .line-opening-balance label:first-of-type {
+        grid-column: 1 / -1;
+    }
+}

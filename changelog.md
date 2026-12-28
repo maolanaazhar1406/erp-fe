@@ -12,3 +12,6 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 - Menetralkan awalan formula spreadsheet pada nilai ekspor CSV, menambahkan tes regresi, dan menyimpan access token hanya di memori browser.
 - Menambahkan `.dockerignore` untuk mencegah `.env`, `.git`, dan dependency lokal masuk ke Docker build context.
 - Memperbarui dokumentasi autentikasi dan keamanan deployment berdasarkan hasil security audit.
+- Memperbaiki form saldo awal agar menampilkan dua baris akun sejak awal dan tidak menunjukkan status seimbang untuk satu baris debit/kredit.
+- Membuat input debit/kredit saldo awal saling eksklusif per baris dan menambahkan petunjuk pengisian.
+- Merapikan baris saldo awal menjadi kartu akun dengan layout responsif, judul baris, dan kontrol hapus yang lebih jelas.

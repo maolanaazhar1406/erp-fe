@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { api, errMsg } from '../api/client';
 import { resources } from '../config/resources';
+import { applyLineFieldChange } from '../utils/form';
 import { Spinner } from './Loading';
 
 const flatten = (fs, out = []) => {
@@ -16,7 +17,7 @@ function initialValues(fields, row) {
       const items = row?.[f.name];
       return [f.name, items?.length
         ? items.map(it => Object.fromEntries(f.fields.map(sf => [sf.name, it[sf.name] ?? ''])))
-        : [emptyLine(f)]];
+        : Array.from({ length: f.minRows ?? 1 }, () => emptyLine(f))];
     }
     if (f.type === 'permissions') return [f.name, row?.permissions?.map(p => p.id) ?? []];
     const val = row?.[f.name];
@@ -204,12 +205,14 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     if (f?.onSelect && val !== '') fillLines(f, val);
   };
 
-  const setLine = useCallback((name, i, sub, val) =>
-    setV(s => ({ ...s, [name]: s[name].map((ln, idx) => (idx === i ? { ...ln, [sub]: val } : ln)) })), []);
-
   // Versi setLine yang sadar onLineSelect: fetch data dari API lalu isi field lain dalam baris
   const setLineField = useCallback((lineName, sf, i, val) => {
-    setLine(lineName, i, sf.name, val);
+    setV(s => ({
+      ...s,
+      [lineName]: s[lineName].map((line, idx) =>
+        idx === i ? applyLineFieldChange(line, sf, val) : line
+      ),
+    }));
     if (!sf.onLineSelect || val === '') return;
     const key = `${lineName}.${i}`;
     setLineLoading(prev => ({ ...prev, [key]: true }));
@@ -225,7 +228,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
       })
       .catch(() => {})
       .finally(() => setLineLoading(prev => { const n = { ...prev }; delete n[key]; return n; }));
-  }, [setLine]);
+  }, []);
 
   const addLine = f => setV(s => ({ ...s, [f.name]: [...s[f.name], emptyLine(f)] }));
   const delLine = (name, i) => setV(s => ({ ...s, [name]: s[name].filter((_, idx) => idx !== i) }));
@@ -279,8 +282,24 @@ export default function FormModal({ r, row, onClose, onSaved }) {
         {fields.filter(f => f.type === 'lines').map(f => (
           <fieldset key={f.name} className="stack" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12 }}>
             <legend>{f.label}</legend>
+            {f.helpText && <p className="muted">{f.helpText}</p>}
             {v[f.name].map((ln, i) => (
-              <div className="line" key={i}>
+              <div className={`line${f.rowLayout ? ` line-${f.rowLayout}` : ''}`} key={i}>
+                {f.rowLayout === 'opening-balance' && (
+                  <div className="line-heading">
+                    <strong>Akun {i + 1}</strong>
+                    <button
+                      type="button"
+                      className="danger line-remove"
+                      onClick={() => delLine(f.name, i)}
+                      disabled={v[f.name].length <= f.minRows}
+                      aria-label={`Hapus akun ${i + 1}`}
+                      title={v[f.name].length <= f.minRows ? 'Saldo awal membutuhkan minimal dua akun' : 'Hapus akun'}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                 {f.fields.map(sf => {
                   const loadKey = `${f.name}.${i}`;
                   const isAutoFilled = !!sf.readOnly;
@@ -301,7 +320,16 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                     </label>
                   );
                 })}
-                <button type="button" className="danger" onClick={() => delLine(f.name, i)}>×</button>
+                {f.rowLayout !== 'opening-balance' && (
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => delLine(f.name, i)}
+                    aria-label={`Hapus baris ${i + 1}`}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
             ))}
             {f.footer && (() => {
