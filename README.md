@@ -119,6 +119,16 @@ npm run build             # hasil di folder dist/
 npm run preview           # cek hasil build secara lokal
 ```
 
+### Test
+
+Jalankan unit test dengan test runner bawaan Node.js:
+
+```bash
+npm test
+```
+
+Test berada di folder `tests/`. Build smoke check dapat dijalankan dengan `npm run build`.
+
 ## Menjalankan dengan Docker
 
 Docker menjalankan aplikasi dalam dua tahap:
