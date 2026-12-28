@@ -340,7 +340,7 @@ Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil
 
 ## Catatan Pengembangan
 
-- **Dropdown di form** mengambil pilihan dengan `per_page=100`. Jika data referensi lebih dari 100 baris, sebagian opsi tidak muncul.
+- **Dropdown di form** mengambil pilihan dengan `per_page=100`. Jika data referensi lebih dari 100 baris, sebagian opsi tidak muncul. Sales Order menampilkan stok tersedia; draft/confirmed order mengurangi stok yang bisa dipilih dan server tetap memvalidasi saat penyimpanan.
 - **Progress bar** hanya menghitung request yang lewat instance `api`. Request dengan `fetch` langsung tidak ikut dihitung.
 - **Access token** hanya disimpan di memori browser dan hilang saat halaman dimuat ulang; aplikasi meminta access token baru melalui cookie refresh. Cookie, CORS, dan perlindungan CSRF perlu dikonfigurasi di backend.
 - **CSS**: `src/index.css` hanya di-import sekali di `main.jsx`. Jangan import ulang di komponen lain.

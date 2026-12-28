@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
+  Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, FormHelperText,
   DialogTitle, Divider, FormControl, FormControlLabel, IconButton, InputLabel, MenuItem,
   Paper, Select, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
@@ -8,7 +8,11 @@ import { alpha } from '@mui/material/styles';
 import { CloseOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { api, errMsg } from '../api/client';
 import { resources } from '../config/resources';
-import { applyLineFieldChange } from '../utils/form';
+import {
+  applyLineFieldChange,
+  getAvailableQuantity,
+  validateAvailableQuantities,
+} from '../utils/form';
 
 const flatten = (fs, out = []) => {
   fs.forEach(f => { out.push(f); if (f.fields) flatten(f.fields, out); });
@@ -83,7 +87,14 @@ function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) 
     } else {
       list = (opts[f.optionsFrom] || []).map(o => ({
         value: o.id,
-        label: typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'],
+        label: [
+          typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'],
+          ...(f.stockFrom ? [`tersedia ${Number(
+            opts[f.stockFrom]?.find(stock => String(stock.product_id) === String(o.id))?.available_quantity ??
+            opts[f.stockFrom]?.find(stock => String(stock.product_id) === String(o.id))?.quantity ??
+            0
+          ).toLocaleString('id-ID')}`] : []),
+        ].join(' · '),
       }));
     }
 
@@ -137,6 +148,8 @@ function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) 
       InputLabelProps={{ shrink: true }}
       inputProps={{
         step: f.type === 'number' ? 'any' : undefined,
+        min: f.type === 'number' ? 0 : undefined,
+        max: f.type === 'number' ? f.max : undefined,
         readOnly: !!f.readOnly,
       }}
       sx={f.readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover', cursor: 'not-allowed' } } : undefined}
@@ -156,6 +169,27 @@ export default function FormModal({ r, row, onClose, onSaved }) {
   const fillReq = useRef(0);
 
   useEffect(() => {
+    const loadStock = async resourceKey => {
+      try {
+        const all = [];
+        for (let page = 1; ; page++) {
+          const { data } = await api.get(resources[resourceKey].path, {
+            params: { page, per_page: 100 },
+          });
+          const chunk = data.data || [];
+          all.push(...chunk);
+          if (!data.meta || all.length >= data.meta.total || chunk.length === 0) break;
+        }
+        setOpts(o => ({ ...o, [resourceKey]: all, [`${resourceKey}:loaded`]: true }));
+      } catch (e) {
+        setOpts(o => ({
+          ...o,
+          [`${resourceKey}:loaded`]: true,
+          [`${resourceKey}:error`]: errMsg(e),
+        }));
+      }
+    };
+
     const loadPermissions = async f => {
       try {
         const { data } = await api.get(resources.roles.path, { params: { per_page: 100 } });
@@ -183,11 +217,21 @@ export default function FormModal({ r, row, onClose, onSaved }) {
       }
     };
 
+    const loadedResources = new Set();
     flatten(fields).forEach(f => {
       if (f.optionsFrom) {
-        api.get(resources[f.optionsFrom].path, { params: { per_page: 100 } })
-          .then(({ data }) => setOpts(o => ({ ...o, [f.optionsFrom]: data.data || [] })))
-          .catch(() => {});
+        if (!loadedResources.has(f.optionsFrom)) {
+          loadedResources.add(f.optionsFrom);
+          api.get(resources[f.optionsFrom].path, { params: { per_page: 100 } })
+            .then(({ data }) => setOpts(o => ({ ...o, [f.optionsFrom]: data.data || [] })))
+            .catch(() => {});
+        }
+      }
+      if (f.stockFrom && f.stockFrom !== f.optionsFrom) {
+        if (!loadedResources.has(f.stockFrom)) {
+          loadedResources.add(f.stockFrom);
+          loadStock(f.stockFrom);
+        }
       }
       if (f.type === 'permissions') loadPermissions(f);
     });
@@ -271,6 +315,31 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     e.preventDefault();
     setErr('');
     const payload = Object.fromEntries(fields.map(f => [f.name, toPayload(f, v[f.name])]));
+
+    const stockLines = fields.find(f =>
+      f.type === 'lines' && f.fields.some(field => field.availableFor)
+    );
+    if (stockLines) {
+      const quantityField = stockLines.fields.find(field => field.availableFor);
+      if (!opts[`${quantityField.stockFrom}:loaded`]) {
+        setErr('Sedang memuat stok tersedia. Coba simpan kembali sebentar lagi.');
+        return;
+      }
+      if (opts[`${quantityField.stockFrom}:error`]) {
+        setErr(`Stok tidak dapat dimuat: ${opts[`${quantityField.stockFrom}:error`]}`);
+        return;
+      }
+      const stockProblem = validateAvailableQuantities(
+        payload[stockLines.name],
+        opts[quantityField.stockFrom] || [],
+        quantityField.availableFor,
+        quantityField.name,
+      );
+      if (stockProblem) {
+        setErr(stockProblem);
+        return;
+      }
+    }
 
     const problem = r.validate?.(payload);
     if (problem) {
@@ -393,15 +462,32 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                             opacity: isLoading ? 0.6 : 1,
                           }}
                         >
-                          {f.fields.map(sf => (
-                            <FieldInput
-                              key={sf.name}
-                              f={{ ...sf, readOnly: !!sf.readOnly }}
-                              value={ln[sf.name]}
-                              opts={opts}
-                              onChange={val => setLineField(f.name, sf, i, val)}
-                            />
-                          ))}
+                            {f.fields.map(sf => {
+                              const available = sf.availableFor
+                                ? getAvailableQuantity(
+                                  v[f.name],
+                                  opts[sf.stockFrom] || [],
+                                  ln[sf.availableFor],
+                                  i,
+                                  sf.name,
+                                )
+                                : null;
+                              return (
+                                <Box key={sf.name}>
+                                  <FieldInput
+                                    f={{ ...sf, readOnly: !!sf.readOnly, max: available ?? undefined }}
+                                    value={ln[sf.name]}
+                                    opts={opts}
+                                    onChange={val => setLineField(f.name, sf, i, val)}
+                                  />
+                                  {sf.availableFor && available !== null && (
+                                    <FormHelperText>
+                                      Stok tersedia untuk baris ini: {available.toLocaleString('id-ID')}
+                                    </FormHelperText>
+                                  )}
+                                </Box>
+                              );
+                            })}
                         </Box>
 
                         {!isOpeningBalance && (

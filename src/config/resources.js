@@ -157,8 +157,8 @@ export const resources = {
       {
         name: 'items', label: 'Item', type: 'lines',
         fields: [
-          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
-          { name: 'quantity', label: 'Qty', type: 'number', required: true },
+          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', stockFrom: 'inventory', required: true },
+          { name: 'quantity', label: 'Qty', type: 'number', required: true, availableFor: 'product_id', stockFrom: 'inventory' },
           { name: 'unit_price', label: 'Harga satuan', type: 'number', required: true },
         ],
       },

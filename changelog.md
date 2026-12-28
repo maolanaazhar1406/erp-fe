@@ -26,3 +26,4 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 - Membuat input debit/kredit saldo awal saling eksklusif per baris dan menambahkan petunjuk pengisian.
 - Merapikan baris saldo awal menjadi kartu akun dengan layout responsif, judul baris, dan kontrol hapus yang lebih jelas.
 - Memperbaiki parameter laporan neraca agar memakai tanggal `as_of_date` dan menampilkan filter tanggal yang sesuai.
+- Menampilkan stok tersedia pada pilihan produk Sales Order, membatasi qty per baris, dan menolak total qty melebihi stok saat submit; `npm test` lulus 17/17 dan production build berhasil.
