@@ -15,3 +15,4 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 - Memperbaiki form saldo awal agar menampilkan dua baris akun sejak awal dan tidak menunjukkan status seimbang untuk satu baris debit/kredit.
 - Membuat input debit/kredit saldo awal saling eksklusif per baris dan menambahkan petunjuk pengisian.
 - Merapikan baris saldo awal menjadi kartu akun dengan layout responsif, judul baris, dan kontrol hapus yang lebih jelas.
+- Memperbaiki parameter laporan neraca agar memakai tanggal `as_of_date` dan menampilkan filter tanggal yang sesuai.

@@ -315,7 +315,7 @@ Browser memanggil API langsung dari komputer Anda, bukan dari dalam container. K
 | Jurnal umum | `/api/v1/journal-entries` (list, detail, create) |
 | Pembayaran | `/api/v1/payments` (list, detail, create) |
 | Hutang / piutang | `GET /api/v1/accounts-payable`, `GET /api/v1/accounts-receivable` |
-| Laporan | `GET /api/v1/reports/{slug}?start_date=&end_date=` |
+| Laporan | `GET /api/v1/reports/{slug}?start_date=&end_date=`; neraca memakai `as_of_date` |
 
 Slug laporan: `sales`, `purchases`, `inventory`, `stock-movements`, `accounts-payable`, `accounts-receivable`, `cash-flow`, `profit-loss`, `balance-sheet`.
 

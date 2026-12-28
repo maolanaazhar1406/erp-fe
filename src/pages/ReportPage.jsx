@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import Forbidden from '../components/Forbidden';
 import ExportMenu from '../components/ExportMenu';
 import { exportCSV, exportXLSX } from '../utils/export';
+import { getReportParams } from '../utils/report';
 
 const META = {
   sales: { icon: TrendingUp, color: '#2563eb', desc: 'Ringkasan order penjualan dan pendapatan' },
@@ -78,12 +79,13 @@ function Detail({ report }) {
   const busy = useDelayed(loading, 200);
   const m = META[report.slug] || {};
   const Icon = m.icon || BarChart3;
+  const isBalanceSheet = report.slug === 'balance-sheet';
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setErr('');
-    api.get(`/api/v1/reports/${report.slug}`, { params: { start_date: start, end_date: end } })
+    api.get(`/api/v1/reports/${report.slug}`, { params: getReportParams(report.slug, start, end) })
       .then(({ data }) => { if (!cancelled) setData(data.data); })
       .catch(e => {
         if (cancelled) return;
@@ -140,8 +142,13 @@ function Detail({ report }) {
 
       <div className="card filter-bar">
         <Calendar size={18} className="muted" />
-        <input type="date" value={start} onChange={e => setStart(e.target.value)} />
-        <span className="muted">s/d</span>
+        {!isBalanceSheet && (
+          <>
+            <input aria-label="Tanggal mulai" type="date" value={start} onChange={e => setStart(e.target.value)} />
+            <span className="muted">s/d</span>
+          </>
+        )}
+        {isBalanceSheet && <span className="muted">Per tanggal</span>}
         <input type="date" value={end} onChange={e => setEnd(e.target.value)} />
         <ExportMenu onExport={exportReport} disabled={!data} />
         {busy && <Spinner size={16} />}
