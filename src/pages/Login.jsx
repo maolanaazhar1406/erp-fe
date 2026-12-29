@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link as RouterLink, Navigate } from 'react-router-dom';
 import {
   Alert, Box, Button, CircularProgress, IconButton, InputAdornment,
   Stack, TextField, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import { EyeInvisibleOutlined, EyeOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, EyeInvisibleOutlined, EyeOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { errMsg } from '../api/client';
 import Logo from '../components/Logo';
@@ -84,6 +84,15 @@ export default function Login() {
             boxShadow: theme.customShadows.z2,
           }}
         >
+          <Button
+            component={RouterLink}
+            to="/"
+            variant="text"
+            startIcon={<ArrowLeftOutlined />}
+            sx={{ mb: 1.5, px: 0, minWidth: 0 }}
+          >
+            Kembali ke landing page
+          </Button>
           <form onSubmit={submit}>
             <Stack spacing={2.5}>
               <Box>

@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext';
 import { TopProgress } from './components/Loading';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
+import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import ResourcePage from './pages/ResourcePage';
@@ -25,6 +26,22 @@ function RequireAuth({ children }) {
   return token ? children : <Navigate to="/login" replace />;
 }
 
+function PublicOrAppLayout() {
+  const { pathname } = useLocation();
+  const { token, ready } = useAuth();
+
+  if (!ready) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', bgcolor: 'background.default' }}>
+        <CircularProgress size={32} />
+      </Box>
+    );
+  }
+  if (token) return <Layout />;
+  if (pathname === '/') return <LandingPage />;
+  return <Navigate to="/login" replace />;
+}
+
 export default function App() {
   const location = useLocation();
   const eb = el => <ErrorBoundary key={location.pathname}>{el}</ErrorBoundary>;
@@ -38,7 +55,7 @@ export default function App() {
           path="/print/:key/:id"
           element={<RequireAuth><ErrorBoundary><PrintDocument /></ErrorBoundary></RequireAuth>}
         />
-        <Route element={<RequireAuth><Layout /></RequireAuth>}>
+        <Route element={<PublicOrAppLayout />}>
           <Route index element={eb(<Dashboard />)} />
           <Route path="r/:key" element={eb(<ResourcePage />)} />
           <Route path="r/:key/:id" element={eb(<ResourcePage />)} />

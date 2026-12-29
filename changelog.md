@@ -4,6 +4,12 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ## [Unreleased]
 
+### Added
+
+- Menambahkan tombol **Kembali ke landing page** pada halaman login untuk memudahkan navigasi kembali ke `/`.
+- Menambahkan landing page publik responsif di `/` yang menjelaskan modul dan laporan Small ERP sesuai konfigurasi aplikasi, dengan pratinjau dashboard ilustratif dan tautan masuk `/login`.
+- Menjaga dashboard internal di `/` untuk sesi yang sudah terautentikasi melalui route root yang memilih antara landing publik dan shell aplikasi.
+
 ### Changed
 
 - Memperbarui `Dashboard.jsx` dan `src/utils/report.js` agar periode laporan penjualan di dashboard bersifat dinamis (filter `Tanggal mulai`, `Tanggal akhir`, dan tombol reset `Bulan ini`) dengan default awal bulan berjalan sampai hari ini (`getDefaultDashboardPeriod`), serta grafik otomatis menyesuaikan mode harian (rentang <= 45 hari) atau bulanan (`buildSalesChartSeries`).
