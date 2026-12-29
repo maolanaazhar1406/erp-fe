@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateOrderTotals, findEffectiveTaxRate } from '../src/utils/form.js';
+import {
+  areOrderItemsUnchanged,
+  calculateOrderTotals,
+  findEffectiveTaxRate,
+  getAvailableQuantity,
+  getEffectiveInventoryForOrder,
+} from '../src/utils/form.js';
 
 const taxes = [
   {
@@ -63,4 +69,22 @@ test('calculateOrderTotals computes subtotal, tax amount, and grand total', () =
     taxAmount: 0,
     totalAmount: 125000,
   });
+});
+
+test('getEffectiveInventoryForOrder restores self-reserved stock when editing draft/confirmed order', () => {
+  // Gudang 1 punya stok fisik 10 yang seluruhnya tereservasi oleh SO #1 (available_quantity = 0)
+  const inventory = [
+    { product_id: 7, warehouse_id: 1, quantity: 10, available_quantity: 0 },
+  ];
+  const existingDraftSO = {
+    id: 1,
+    status: 'draft',
+    warehouse_id: 1,
+    items: [{ product_id: 7, quantity: 10, unit_price: 13000000 }],
+  };
+
+  const effective = getEffectiveInventoryForOrder(inventory, existingDraftSO, 1);
+  assert.equal(getAvailableQuantity(existingDraftSO.items, effective, 7, 0, 'quantity', 1), 10);
+  assert.equal(areOrderItemsUnchanged(existingDraftSO.items, [{ product_id: 7, quantity: 10 }]), true);
+  assert.equal(areOrderItemsUnchanged(existingDraftSO.items, [{ product_id: 7, quantity: 11 }]), false);
 });

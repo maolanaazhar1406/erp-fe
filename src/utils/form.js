@@ -100,3 +100,74 @@ export function calculateOrderTotals(lines = [], taxRate = 0, quantityField = 'q
   const totalAmount = roundMoney(subtotal + taxAmount);
   return { subtotal, taxRate: rate, taxAmount, totalAmount };
 }
+
+export function getEffectiveInventoryForOrder(
+  inventory = [],
+  existingRow = null,
+  warehouseId = null,
+  productField = 'product_id',
+  quantityField = 'quantity',
+) {
+  if (!existingRow || !Array.isArray(existingRow.items) || existingRow.items.length === 0) {
+    return inventory;
+  }
+  const status = String(existingRow.status || '').toLowerCase();
+  if (status !== 'draft' && status !== 'confirmed') {
+    return inventory;
+  }
+  const origWh = existingRow.warehouse_id;
+  if (hasWarehouseFilter(warehouseId) && hasWarehouseFilter(origWh) && String(warehouseId) !== String(origWh)) {
+    return inventory;
+  }
+
+  const selfReserved = new Map();
+  for (const item of existingRow.items) {
+    const pid = item?.[productField];
+    const qty = Number(item?.[quantityField]) || 0;
+    if (!pid || qty <= 0) continue;
+    selfReserved.set(String(pid), (selfReserved.get(String(pid)) || 0) + qty);
+  }
+  if (selfReserved.size === 0) return inventory;
+
+  return inventory.map(stock => {
+    if (hasWarehouseFilter(origWh) && stock.warehouse_id !== undefined && String(stock.warehouse_id) !== String(origWh)) {
+      return stock;
+    }
+    const addBack = selfReserved.get(String(stock.product_id)) || 0;
+    if (addBack <= 0) return stock;
+    const baseAvail = Number(stock.available_quantity ?? stock.quantity ?? 0);
+    return {
+      ...stock,
+      available_quantity: baseAvail + addBack,
+    };
+  });
+}
+
+export function areOrderItemsUnchanged(
+  existingItems = [],
+  nextItems = [],
+  productField = 'product_id',
+  quantityField = 'quantity',
+) {
+  if (!Array.isArray(existingItems) || !Array.isArray(nextItems)) return false;
+  if (existingItems.length !== nextItems.length) return false;
+
+  const summarize = items => {
+    const map = new Map();
+    for (const item of items) {
+      const pid = String(item?.[productField] ?? '');
+      const qty = Number(item?.[quantityField]) || 0;
+      if (!pid) continue;
+      map.set(pid, (map.get(pid) || 0) + qty);
+    }
+    return map;
+  };
+
+  const prev = summarize(existingItems);
+  const curr = summarize(nextItems);
+  if (prev.size !== curr.size) return false;
+  for (const [pid, qty] of prev) {
+    if (curr.get(pid) !== qty) return false;
+  }
+  return true;
+}

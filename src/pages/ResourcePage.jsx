@@ -228,7 +228,7 @@ function List({ k, r }) {
                         </IconButton>
                       </Tooltip>
                     )}
-                    {canUpdate && (
+                    {canUpdate && (!hasStatus || row.status === 'draft') && (
                       <Tooltip title="Edit data">
                         <IconButton size="small" color="info" onClick={() => setModal({ row })}>
                           <EditOutlined />
@@ -447,7 +447,7 @@ function Detail({ k, r, id }) {
               Cetak PDF
             </Button>
           )}
-          {canUpdate && data && (
+          {canUpdate && data && (!r.statuses || data.status === 'draft') && (
             <Button variant="contained" startIcon={<EditOutlined />} onClick={() => setEdit(true)}>
               Edit
             </Button>

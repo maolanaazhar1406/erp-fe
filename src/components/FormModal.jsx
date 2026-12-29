@@ -10,9 +10,11 @@ import { api, errMsg } from '../api/client';
 import { resources } from '../config/resources';
 import {
   applyLineFieldChange,
+  areOrderItemsUnchanged,
   calculateOrderTotals,
   findEffectiveTaxRate,
   getAvailableQuantity,
+  getEffectiveInventoryForOrder,
   getStockForProduct,
   hasWarehouseFilter,
   validateAvailableQuantities,
@@ -354,28 +356,41 @@ export default function FormModal({ r, row, onClose, onSaved }) {
       const warehouseId = quantityField.stockWarehouseField
         ? payload[quantityField.stockWarehouseField]
         : null;
-      if (quantityField.stockWarehouseField && !hasWarehouseFilter(warehouseId)) {
-        setErr('Pilih gudang terlebih dahulu untuk memeriksa stok tersedia.');
-        return;
-      }
-      if (!opts[`${quantityField.stockFrom}:loaded`]) {
-        setErr('Sedang memuat stok tersedia. Coba simpan kembali sebentar lagi.');
-        return;
-      }
-      if (opts[`${quantityField.stockFrom}:error`]) {
-        setErr(`Stok tidak dapat dimuat: ${opts[`${quantityField.stockFrom}:error`]}`);
-        return;
-      }
-      const stockProblem = validateAvailableQuantities(
-        payload[stockLines.name],
-        opts[quantityField.stockFrom] || [],
-        quantityField.availableFor,
-        quantityField.name,
-        warehouseId,
-      );
-      if (stockProblem) {
-        setErr(stockProblem);
-        return;
+      const itemsUnchanged = isEdit &&
+        (!quantityField.stockWarehouseField || String(warehouseId ?? '') === String(row?.warehouse_id ?? '')) &&
+        areOrderItemsUnchanged(row?.items, payload[stockLines.name], quantityField.availableFor, quantityField.name);
+
+      if (!itemsUnchanged) {
+        if (quantityField.stockWarehouseField && !hasWarehouseFilter(warehouseId)) {
+          setErr('Pilih gudang terlebih dahulu untuk memeriksa stok tersedia.');
+          return;
+        }
+        if (!opts[`${quantityField.stockFrom}:loaded`]) {
+          setErr('Sedang memuat stok tersedia. Coba simpan kembali sebentar lagi.');
+          return;
+        }
+        if (opts[`${quantityField.stockFrom}:error`]) {
+          setErr(`Stok tidak dapat dimuat: ${opts[`${quantityField.stockFrom}:error`]}`);
+          return;
+        }
+        const effectiveStock = getEffectiveInventoryForOrder(
+          opts[quantityField.stockFrom] || [],
+          row,
+          warehouseId,
+          quantityField.availableFor,
+          quantityField.name,
+        );
+        const stockProblem = validateAvailableQuantities(
+          payload[stockLines.name],
+          effectiveStock,
+          quantityField.availableFor,
+          quantityField.name,
+          warehouseId,
+        );
+        if (stockProblem) {
+          setErr(stockProblem);
+          return;
+        }
       }
     }
 
@@ -503,10 +518,25 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                             {f.fields.filter(sf => !sf.hidden).map(sf => {
                               const warehouseId = sf.stockWarehouseField ? v[sf.stockWarehouseField] : null;
                               const waitingWarehouse = Boolean(sf.stockWarehouseField && !hasWarehouseFilter(warehouseId));
+                              const effectiveStock = sf.stockFrom
+                                ? getEffectiveInventoryForOrder(
+                                  opts[sf.stockFrom] || [],
+                                  row,
+                                  warehouseId,
+                                  sf.availableFor || 'product_id',
+                                  sf.name,
+                                )
+                                : [];
+                              const itemsUnchanged = Boolean(
+                                isEdit &&
+                                sf.availableFor &&
+                                (!sf.stockWarehouseField || String(warehouseId ?? '') === String(row?.warehouse_id ?? '')) &&
+                                areOrderItemsUnchanged(row?.items, v[f.name], sf.availableFor, sf.name),
+                              );
                               const available = sf.availableFor && !waitingWarehouse
                                 ? getAvailableQuantity(
                                   v[f.name],
-                                  opts[sf.stockFrom] || [],
+                                  effectiveStock,
                                   ln[sf.availableFor],
                                   i,
                                   sf.name,
@@ -516,10 +546,14 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                               return (
                                 <Box key={sf.name}>
                                   <FieldInput
-                                    f={{ ...sf, readOnly: !!sf.readOnly, max: available ?? undefined }}
+                                    f={{
+                                      ...sf,
+                                      readOnly: !!sf.readOnly,
+                                      max: itemsUnchanged ? undefined : (available ?? undefined),
+                                    }}
                                     value={ln[sf.name]}
                                     warehouseId={warehouseId}
-                                    opts={opts}
+                                    opts={sf.stockFrom ? { ...opts, [sf.stockFrom]: effectiveStock } : opts}
                                     onChange={val => setLineField(f.name, sf, i, val)}
                                   />
                                   {sf.availableFor && waitingWarehouse && ln[sf.availableFor] && (
