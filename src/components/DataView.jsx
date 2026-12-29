@@ -1,5 +1,6 @@
 import { Box, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { formatDate } from '../utils/date';
+import { filterVisibleKeys, isHiddenField } from '../utils/display';
 
 const isObj = v => v !== null && typeof v === 'object';
 
@@ -25,7 +26,9 @@ export function DataTable({ rows }) {
       </Typography>
     );
   }
-  const keys = [...new Set(rows.flatMap(r => Object.keys(r)))].filter(k => !rows.some(r => isObj(r[k])));
+  const keys = filterVisibleKeys(
+    [...new Set(rows.flatMap(r => Object.keys(r)))].filter(k => !rows.some(r => isObj(r[k])))
+  );
   return (
     <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5 }}>
       <Table>
@@ -61,7 +64,7 @@ export default function DataView({ data }) {
   if (isObj(data)) {
     return (
       <Stack spacing={2}>
-        {Object.entries(data).map(([k, v]) =>
+        {Object.entries(data).filter(([k]) => !isHiddenField(k)).map(([k, v]) =>
           isObj(v) ? (
             <Box key={k}>
               <Typography variant="h5" sx={{ mb: 1.25 }}>

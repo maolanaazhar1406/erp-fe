@@ -102,7 +102,7 @@ export default function PrintDocument() {
               {items.map((it, i) => (
                 <tr key={i}>
                   <td>{i + 1}</td>
-                  <td>{it.product_name || `#${it.product_id}`}</td>
+                  <td>{it.product_name || '-'}</td>
                   <td className="r">{it.quantity}</td>
                   <td className="r">{rp(it.unit_price)}</td>
                   <td className="r">{rp(it.total_price ?? it.quantity * it.unit_price)}</td>

@@ -14,6 +14,7 @@ import { resources, permFor } from '../config/resources';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm, useToast } from '../context/FeedbackContext';
 import { fmt, label } from '../components/DataView';
+import { isHiddenField } from '../utils/display';
 import DetailView, { colorFor } from '../components/DetailView';
 import FormModal from '../components/FormModal';
 import StatusControl from '../components/StatusControl';
@@ -23,7 +24,6 @@ import MainCard from '../components/MainCard';
 import { fetchAll, exportCSV, exportXLSX } from '../utils/export';
 import { SkeletonLines, SkeletonTable, useDelayed } from '../components/Loading';
 
-const HIDDEN_AUTO = /^id$|_id$|_by$/;
 const visibleFields = (data, hide = []) =>
   hide.length ? Object.fromEntries(Object.entries(data).filter(([k]) => !hide.includes(k))) : data;
 
@@ -32,14 +32,14 @@ const PRINTABLE = ['purchase-orders', 'sales-orders', 'payments'];
 function autoColumns(row, hasStatus) {
   return Object.keys(row)
     .filter(c => row[c] === null || typeof row[c] !== 'object')
-    .filter(c => !HIDDEN_AUTO.test(c))
+    .filter(c => !isHiddenField(c))
     .filter(c => !(hasStatus && c === 'status'))
     .slice(0, 8)
     .map(c => ({ key: c, label: label(c) }));
 }
 
 const rowLabel = row =>
-  row.po_number || row.so_number || row.gr_number || row.payment_number || row.code || row.name || `#${row.id}`;
+  row.po_number || row.so_number || row.gr_number || row.payment_number || row.code || row.name || 'Data ini';
 
 function useDebounced(value, delay = 300) {
   const [v, setV] = useState(value);

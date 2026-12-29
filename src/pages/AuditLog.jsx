@@ -107,7 +107,7 @@ export default function AuditLog() {
         {err && <Alert severity="error" sx={{ m: 2 }}>{err}</Alert>}
 
         {!loaded ? (
-          <SkeletonTable rows={6} cols={6} />
+          <SkeletonTable rows={6} cols={5} />
         ) : rows.length === 0 ? (
           <Stack alignItems="center" spacing={1} sx={{ py: 7, px: 2, textAlign: 'center' }}>
             <HistoryOutlined style={{ fontSize: 36, opacity: 0.45 }} />
@@ -122,7 +122,6 @@ export default function AuditLog() {
                   <TableCell>Pengguna</TableCell>
                   <TableCell>Aksi</TableCell>
                   <TableCell>Modul</TableCell>
-                  <TableCell>Data</TableCell>
                   <TableCell>Hasil</TableCell>
                 </TableRow>
               </TableHead>
@@ -157,7 +156,6 @@ export default function AuditLog() {
                         </Stack>
                       </TableCell>
                       <TableCell>{resources[a.resource]?.title || a.resource || '-'}</TableCell>
-                      <TableCell>{a.record_id ? `#${a.record_id}` : '-'}</TableCell>
                       <TableCell>
                         <Chip
                           size="small"

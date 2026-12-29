@@ -149,7 +149,7 @@ export const resources = {
       {
         name: 'items', label: 'Item diterima', type: 'lines',
         fields: [
-          { name: 'po_item_id', label: 'ID item PO', type: 'number', required: true },
+          { name: 'po_item_id', label: 'ID item PO', type: 'number', hidden: true, required: true },
           { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
           { name: 'quantity_received', label: 'Qty diterima', type: 'number', required: true },
         ],

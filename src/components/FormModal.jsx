@@ -475,13 +475,13 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                               xs: '1fr',
                               sm: isOpeningBalance
                                 ? 'minmax(200px, 2fr) 1fr 1fr'
-                                : `repeat(${f.fields.length}, minmax(120px, 1fr))`,
+                                : `repeat(${f.fields.filter(sf => !sf.hidden).length}, minmax(120px, 1fr))`,
                             },
                             gap: 1.25,
                             opacity: isLoading ? 0.6 : 1,
                           }}
                         >
-                            {f.fields.map(sf => {
+                            {f.fields.filter(sf => !sf.hidden).map(sf => {
                               const warehouseId = sf.stockWarehouseField ? v[sf.stockWarehouseField] : null;
                               const waitingWarehouse = Boolean(sf.stockWarehouseField && !hasWarehouseFilter(warehouseId));
                               const available = sf.availableFor && !waitingWarehouse

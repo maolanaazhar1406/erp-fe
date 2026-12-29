@@ -2,12 +2,13 @@ import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, T
 import { alpha } from '@mui/material/styles';
 import { CalendarOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { label } from './DataView';
+import { isHiddenField } from '../utils/display';
 import MainCard from './MainCard';
 
-const HERO_TITLE_KEYS = ['po_number', 'so_number', 'gr_number', 'entry_number', 'payment_number', 'code', 'name', 'username', 'title'];
+const HERO_TITLE_KEYS = ['gr_number', 'po_number', 'so_number', 'entry_number', 'payment_number', 'code', 'name', 'username', 'title'];
 const MONEY = /(price|amount|total|cost|debit|credit|balance|value)/i;
 const SKIP = new Set(['id', 'status', 'created_at', 'updated_at']);
-const HIDE_COL = /^id$|_id$|^created_|^updated_/;
+const HIDE_COL = /^created_|^updated_/;
 const ISO_DT = /^\d{4}-\d{2}-\d{2}T/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -97,7 +98,7 @@ function Tiles({ items }) {
 function ItemTable({ rows }) {
   const keys = Object.keys(rows[0]).filter(k => {
     const v = rows[0][k];
-    return !isObj(v) && !Array.isArray(v) && !HIDE_COL.test(k);
+    return !isObj(v) && !Array.isArray(v) && !isHiddenField(k) && !HIDE_COL.test(k);
   });
   const totalKey = keys.find(k => /^total/i.test(k));
   const total = totalKey ? rows.reduce((s, r) => s + Number(r[totalKey] || 0), 0) : null;
@@ -139,10 +140,10 @@ function ItemTable({ rows }) {
 
 export default function DetailView({ data, color = '#1677ff' }) {
   const titleKey = HERO_TITLE_KEYS.find(k => data[k]);
-  const title = titleKey ? data[titleKey] : `#${data.id}`;
+  const title = titleKey ? data[titleKey] : 'Detail';
   const entries = Object.entries(data);
 
-  const scalars = entries.filter(([k, v]) => !isObj(v) && !Array.isArray(v) && !SKIP.has(k) && k !== titleKey);
+  const scalars = entries.filter(([k, v]) => !isObj(v) && !Array.isArray(v) && !SKIP.has(k) && !isHiddenField(k) && k !== titleKey);
   const metrics = scalars.filter(([k, v]) => typeof v === 'number' && MONEY.test(k)).slice(0, 3);
   const metricKeys = new Set(metrics.map(([k]) => k));
   const info = scalars.filter(([k]) => !metricKeys.has(k));
@@ -167,10 +168,7 @@ export default function DetailView({ data, color = '#1677ff' }) {
           spacing={2}
         >
           <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              #{data.id}
-            </Typography>
-            <Typography variant="h2" sx={{ mt: 0.25, mb: data.status ? 1 : 0 }}>
+            <Typography variant="h2" sx={{ mb: data.status ? 1 : 0 }}>
               {title}
             </Typography>
             {data.status && (
@@ -210,11 +208,15 @@ export default function DetailView({ data, color = '#1677ff' }) {
         </MainCard>
       )}
 
-      {nested.map(([k, v]) => (
-        <MainCard key={k} title={label(k)}>
-          <Tiles items={Object.entries(v).filter(([, x]) => !isObj(x) && !Array.isArray(x))} />
-        </MainCard>
-      ))}
+      {nested.map(([k, v]) => {
+        const items = Object.entries(v).filter(([fk, x]) => !isObj(x) && !Array.isArray(x) && !isHiddenField(fk));
+        if (!items.length) return null;
+        return (
+          <MainCard key={k} title={label(k)}>
+            <Tiles items={items} />
+          </MainCard>
+        );
+      })}
 
       {lists.map(([k, v]) => (
         <MainCard

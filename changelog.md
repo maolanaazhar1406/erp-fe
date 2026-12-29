@@ -6,6 +6,8 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Changed
 
+- Menyembunyikan seluruh field ID teknis (`id`, `*_id`, `*_by`, `#id`) dari tampilan pengguna di `DetailView`, `DataView`, `ResourcePage`, `AuditLog`, `Dashboard`, `PrintDocument`, serta field `po_item_id` di form `Goods Receipt` menggunakan helper baru `src/utils/display.js`.
+- Memperbaiki urutan `HERO_TITLE_KEYS` di `DetailView.jsx` agar `gr_number` diprioritaskan menjadi judul utama pada halaman detail `Goods Receipt`.
 - Mengganti template frontend ke gaya **Mantis Free React Admin Template** (`codedthemes/mantis-free-react-admin-template`) berbasis Material UI (MUI) v6, `@ant-design/icons`, font `Public Sans`, dan `react-apexcharts` sambil mempertahankan React 18, Vite 5, React Router 6, serta seluruh fitur ERP.
 - Menambahkan sistem tema `src/themes/` (`palette.js`, `typography.js`, `shadows.js`, `overrides.js`, `index.jsx`) dengan dukungan penuh preferensi mode terang/gelap/sistem, warna aksen dinamis (default biru Mantis `#1677ff`), kepadatan tabel nyaman/ringkas, dan pengaturan animasi.
 - Memigrasikan shell navigasi (`Layout` dengan mini-drawer & drawer mobile, `Topbar` dengan pencarian `Ctrl+K`, `Logo`, `MainCard`, `AnalyticEcommerce`), semua komponen bersama (`FeedbackContext`, `DataView`, `DetailView`, `FormModal`, `StatusControl`, `ExportMenu`, `Loading`, `ErrorBoundary`, `Forbidden`, `Avatar`), serta seluruh halaman (`Login`, `Dashboard` dengan grafik ApexCharts, `ResourcePage`, `ReportPage`, `AuditLog`, `Profile`, `Settings`, `PrintDocument`) ke MUI.

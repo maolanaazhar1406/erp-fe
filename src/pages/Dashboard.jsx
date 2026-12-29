@@ -302,7 +302,7 @@ export default function Dashboard() {
                     sx={{ px: 2.25, py: 1.25 }}
                   >
                     <ListItemText
-                      primary={x.product_name || x.name || `Produk #${x.product_id}`}
+                      primary={x.product_name || x.name || 'Produk'}
                       primaryTypographyProps={{ variant: 'subtitle1', noWrap: true }}
                     />
                     <Chip
