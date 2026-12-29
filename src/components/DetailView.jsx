@@ -5,7 +5,7 @@ import { label } from './DataView';
 import { isHiddenField } from '../utils/display';
 import MainCard from './MainCard';
 
-const HERO_TITLE_KEYS = ['gr_number', 'po_number', 'so_number', 'entry_number', 'payment_number', 'code', 'name', 'username', 'title'];
+const HERO_TITLE_KEYS = ['refund_number', 'pr_number', 'sr_number', 'gr_number', 'po_number', 'so_number', 'entry_number', 'payment_number', 'code', 'name', 'username', 'title'];
 const MONEY = /(price|amount|total|cost|debit|credit|balance|value)/i;
 const SKIP = new Set(['id', 'status', 'created_at', 'updated_at']);
 const HIDE_COL = /^created_|^updated_/;
@@ -14,10 +14,13 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const STATUS_COLORS = {
   draft: '#8c8c8c',
+  pending: '#faad14',
   confirmed: '#1677ff',
+  approved: '#52c41a',
   received: '#52c41a',
   delivered: '#52c41a',
   paid: '#52c41a',
+  rejected: '#ff4d4f',
   cancelled: '#ff4d4f',
 };
 

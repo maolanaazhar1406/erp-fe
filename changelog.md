@@ -6,6 +6,7 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Changed
 
+- Merapikan seluruh opsi dropdown statis (`FormModal.jsx`, `src/config/resources.js`) agar mendukung pasangan `{ value, label }` berbahasa Indonesia yang jelas (`Jenis retur`, `Metode`, `Jenis pembayaran`, `Tipe akun`, dan `Berlaku untuk` pada Tarif Pajak) menggantikan kode mentah seperti `purchase_return` atau `bank_transfer`.
 - Menyembunyikan seluruh field ID teknis (`id`, `*_id`, `*_by`, `#id`) dari tampilan pengguna di `DetailView`, `DataView`, `ResourcePage`, `AuditLog`, `Dashboard`, `PrintDocument`, serta field `po_item_id` di form `Goods Receipt` menggunakan helper baru `src/utils/display.js`.
 - Memperbaiki urutan `HERO_TITLE_KEYS` di `DetailView.jsx` agar `gr_number` diprioritaskan menjadi judul utama pada halaman detail `Goods Receipt`.
 - Mengganti template frontend ke gaya **Mantis Free React Admin Template** (`codedthemes/mantis-free-react-admin-template`) berbasis Material UI (MUI) v6, `@ant-design/icons`, font `Public Sans`, dan `react-apexcharts` sambil mempertahankan React 18, Vite 5, React Router 6, serta seluruh fitur ERP.
@@ -26,6 +27,12 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Added
 
+- Menambahkan menu terpisah **Pengembalian Dana Retur** (`/api/v1/return-refunds`) di grup **Keuangan** (`src/config/resources.js`, `Layout.jsx`, `DetailView.jsx`) dengan pilihan akun Kas/Bank dan filter otomatis hanya menampilkan retur `approved` yang masih memiliki sisa refund, serta menambahkan **Laporan Retur** (`/reports/returns`) di `ReportPage.jsx`.
+- Menambahkan fitur **Retur Pembelian** (`/api/v1/purchase-returns`) dan **Retur Penjualan** (`/api/v1/sales-returns`) di grup menu **Pengadaan** dan **Penjualan** (`src/config/resources.js`, `FormModal.jsx`, `DetailView.jsx`, `StatusControl.jsx`, `Layout.jsx`):
+  - Dropdown otomatis menyaring PO berstatus `received` untuk retur pembelian dan SO berstatus `delivered` untuk retur penjualan, lalu mengisi `warehouse_id` dan daftar item secara otomatis.
+  - Menambahkan validasi kuantiti retur di frontend (`validateReturnLineQuantities`, batas `maxFrom`) agar tidak dapat melebihi kuantiti PO/SO.
+  - Menambahkan workflow **Approval** (`pending` -> `approved` / `rejected`) lewat `StatusControl` dan menonaktifkan pengubahan ulang status setelah final.
+  - Mendukung filter gudang (`filterByWarehouse: true`) dan menampilkan rincian subtotal, pajak, serta total retur.
 - Menambahkan pilihan **Akun Kas / Bank (`account_id`)** serta pilihan **Metode Pembayaran** (`bank_transfer`, `cash`, `qris`, `edc`, `giro`) pada form **Pembayaran** (`src/config/resources.js`, `PrintDocument.jsx`), serta menampilkan kolom `Akun Kas / Bank` pada daftar dan cetak bukti pembayaran.
 - Menambahkan dukungan **Pajak Dinamis (PPN Masukan & PPN Keluaran)** yang dapat dikonfigurasi per tahun/periode dan masuk ke Neraca:
   - Menambahkan modul CRUD **Tarif Pajak** (`/api/v1/taxes`) di grup menu **Keuangan** dengan field `tax_type`, `rate`, `effective_from`, `effective_to`, `is_default`, dan `is_active`.

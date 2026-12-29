@@ -12,6 +12,7 @@ import {
   SolutionOutlined, CarOutlined, FileTextOutlined, CarryOutOutlined, SwapOutlined,
   SlidersOutlined, BookOutlined, AuditOutlined, CreditCardOutlined, AccountBookOutlined,
   WalletOutlined, HistoryOutlined, ReconciliationOutlined, HomeOutlined, PercentageOutlined,
+  RollbackOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { resources, menu, permFor } from '../config/resources';
@@ -41,15 +42,18 @@ const ITEM_ICONS = {
   suppliers: CarOutlined,
   'purchase-orders': FileTextOutlined,
   'goods-receipts': CarryOutOutlined,
+  'purchase-returns': RollbackOutlined,
   warehouses: HomeOutlined,
   inventory: ShopOutlined,
   'stock-movements': SwapOutlined,
   'stock-adjustments': SlidersOutlined,
   'sales-orders': ShoppingCartOutlined,
+  'sales-returns': RollbackOutlined,
   accounts: BookOutlined,
   taxes: PercentageOutlined,
   'journal-entries': ReconciliationOutlined,
   payments: CreditCardOutlined,
+  'return-refunds': RollbackOutlined,
   'accounts-payable': AccountBookOutlined,
   'accounts-receivable': WalletOutlined,
   'opening-balance': AuditOutlined,

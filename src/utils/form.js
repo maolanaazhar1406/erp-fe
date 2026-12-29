@@ -178,3 +178,26 @@ export function filterSelectOptions(options = [], field = {}) {
   }
   return options;
 }
+
+export function validateReturnLineQuantities(
+  lines = [],
+  quantityField = 'quantity_returned',
+  maxField = 'max_quantity',
+) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line?.product_id) continue;
+    const qty = Number(line[quantityField]);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      return `Qty retur pada baris ${i + 1} harus lebih besar dari 0.`;
+    }
+    const rawMax = line[maxField];
+    if (rawMax !== '' && rawMax !== null && rawMax !== undefined) {
+      const maxQty = Number(rawMax);
+      if (Number.isFinite(maxQty) && qty > maxQty) {
+        return `Qty retur pada baris ${i + 1} (${qty.toLocaleString('id-ID')}) tidak boleh melebihi kuantiti order (${maxQty.toLocaleString('id-ID')}).`;
+      }
+    }
+  }
+  return null;
+}

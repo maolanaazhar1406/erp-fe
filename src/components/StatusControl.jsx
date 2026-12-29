@@ -6,12 +6,17 @@ import { useConfirm, useToast } from '../context/FeedbackContext';
 
 const STATUS_STYLE = {
   draft: '#8c8c8c',
+  pending: '#faad14',
   confirmed: '#1677ff',
+  approved: '#52c41a',
   received: '#52c41a',
   delivered: '#52c41a',
   paid: '#52c41a',
+  rejected: '#ff4d4f',
   cancelled: '#ff4d4f',
 };
+
+const TERMINAL_STATUSES = new Set(['approved', 'rejected', 'received', 'delivered', 'cancelled']);
 
 export default function StatusControl({ basePath, id, current, options, title, compact = false, onChanged }) {
   const [saving, setSaving] = useState(false);
@@ -46,7 +51,7 @@ export default function StatusControl({ basePath, id, current, options, title, c
       <Select
         size="small"
         value={current ?? ''}
-        disabled={saving}
+        disabled={saving || TERMINAL_STATUSES.has(current)}
         onChange={e => change(e.target.value)}
         sx={{
           minWidth: compact ? 112 : 132,

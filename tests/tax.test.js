@@ -7,6 +7,7 @@ import {
   findEffectiveTaxRate,
   getAvailableQuantity,
   getEffectiveInventoryForOrder,
+  validateReturnLineQuantities,
 } from '../src/utils/form.js';
 
 const taxes = [
@@ -139,5 +140,57 @@ test('filterSelectOptions limits payment account options to active 11xx cash and
   assert.deepEqual(
     filterSelectOptions(accounts, { optionFilter: isCashOrBank }).map(a => a.code),
     ['1100', '1110', '1120'],
+  );
+});
+
+test('filterSelectOptions scopes purchase returns to received POs and sales returns to delivered SOs', () => {
+  const pos = [
+    { id: 1, po_number: 'PO-001', status: 'draft' },
+    { id: 2, po_number: 'PO-002', status: 'confirmed' },
+    { id: 3, po_number: 'PO-003', status: 'received' },
+  ];
+  assert.deepEqual(
+    filterSelectOptions(pos, { optionFilter: o => o.status === 'received' }).map(o => o.po_number),
+    ['PO-003'],
+  );
+
+  const sos = [
+    { id: 1, so_number: 'SO-001', status: 'confirmed' },
+    { id: 2, so_number: 'SO-002', status: 'delivered' },
+    { id: 3, so_number: 'SO-003', status: 'cancelled' },
+  ];
+  assert.deepEqual(
+    filterSelectOptions(sos, { optionFilter: o => o.status === 'delivered' }).map(o => o.so_number),
+    ['SO-002'],
+  );
+});
+
+test('validateReturnLineQuantities blocks quantities exceeding order quantity', () => {
+  assert.equal(
+    validateReturnLineQuantities([{ product_id: 1, quantity_returned: 10, max_quantity: 10 }]),
+    null,
+  );
+  assert.equal(
+    validateReturnLineQuantities([{ product_id: 1, quantity_returned: 101, max_quantity: 10 }]),
+    'Qty retur pada baris 1 (101) tidak boleh melebihi kuantiti order (10).',
+  );
+  assert.equal(
+    validateReturnLineQuantities([{ product_id: 1, quantity_returned: 0, max_quantity: 10 }]),
+    'Qty retur pada baris 1 harus lebih besar dari 0.',
+  );
+});
+
+test('filterSelectOptions shows only approved returns with remaining refund balance', () => {
+  const isRefundable = o => o.status === 'approved' && Number(o.refund_amount || 0) - Number(o.refunded_amount || 0) > 0;
+  const returns = [
+    { id: 1, pr_number: 'PR-001', status: 'pending', refund_amount: 100000, refunded_amount: 0 },
+    { id: 2, pr_number: 'PR-002', status: 'approved', refund_amount: 0, refunded_amount: 0 },
+    { id: 3, pr_number: 'PR-003', status: 'approved', refund_amount: 100000, refunded_amount: 100000 },
+    { id: 4, pr_number: 'PR-004', status: 'approved', refund_amount: 100000, refunded_amount: 40000 },
+  ];
+
+  assert.deepEqual(
+    filterSelectOptions(returns, { optionFilter: isRefundable }).map(r => r.pr_number),
+    ['PR-004'],
   );
 });

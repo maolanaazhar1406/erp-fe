@@ -19,6 +19,7 @@ import {
   getStockForProduct,
   hasWarehouseFilter,
   validateAvailableQuantities,
+  validateReturnLineQuantities,
 } from '../utils/form';
 
 const flatten = (fs, out = []) => {
@@ -90,9 +91,12 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
     if (f.refBy) {
       if (!ref) placeholder = 'Pilih jenis dulu';
       else if (!opts[refKey]) placeholder = 'Memuat...';
-      else list = filterSelectOptions(opts[refKey], ref).map(o => ({ value: o.id, label: ref.label(o) }));
+      else {
+        list = filterSelectOptions(opts[refKey], ref).map(o => ({ value: o.id, label: ref.label(o) }));
+        if (list.length === 0 && ref.emptyText) placeholder = ref.emptyText;
+      }
     } else if (f.options) {
-      list = f.options.map(o => ({ value: o, label: o }));
+      list = f.options.map(o => (typeof o === 'object' && o !== null ? o : { value: o, label: o }));
     } else {
       list = filterSelectOptions(opts[f.optionsFrom] || [], f).map(o => {
         const baseLabel = typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'];
@@ -312,15 +316,17 @@ export default function FormModal({ r, row, onClose, onSaved }) {
   }, [parentTypes]);
 
   const fillLines = async (f, val) => {
-    const { path, target, map } = f.onSelect;
+    const { path, target, map, mapFields } = f.onSelect;
     const reqId = ++fillReq.current;
     setFilling(f.name);
     try {
       const { data } = await api.get(`${path}/${val}`);
       if (reqId !== fillReq.current) return;
-      const lines = map(data.data || {});
+      const doc = data.data || {};
+      const lines = map(doc);
+      const extraFields = typeof mapFields === 'function' ? mapFields(doc) : {};
       const targetField = fields.find(x => x.name === target);
-      setV(s => ({ ...s, [target]: lines.length ? lines : [emptyLine(targetField)] }));
+      setV(s => ({ ...s, ...extraFields, [target]: lines.length ? lines : [emptyLine(targetField)] }));
     } catch (e) {
       if (reqId === fillReq.current) setErr(errMsg(e));
     } finally {
@@ -332,6 +338,15 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     setV(s => {
       const next = { ...s, [name]: val };
       flatten(fields).forEach(f => { if (f.dependsOn === name) next[f.name] = ''; });
+      const field = fields.find(x => x.name === name);
+      if (field?.refBy && val !== '') {
+        const type = s[field.dependsOn];
+        const ref = type && field.refBy[type];
+        const selected = (opts[`ref:${type}`] || []).find(o => String(o.id) === String(val));
+        if (ref?.autoFill && selected) {
+          Object.assign(next, ref.autoFill(selected));
+        }
+      }
       return next;
     });
     const f = fields.find(x => x.name === name);
@@ -413,6 +428,22 @@ export default function FormModal({ r, row, onClose, onSaved }) {
           setErr(stockProblem);
           return;
         }
+      }
+    }
+
+    const returnLines = fields.find(f =>
+      f.type === 'lines' && f.fields.some(field => field.maxFrom)
+    );
+    if (returnLines) {
+      const qtyField = returnLines.fields.find(field => field.maxFrom);
+      const returnProblem = validateReturnLineQuantities(
+        v[returnLines.name],
+        qtyField.name,
+        qtyField.maxFrom,
+      );
+      if (returnProblem) {
+        setErr(returnProblem);
+        return;
       }
     }
 
@@ -576,6 +607,12 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                                 )
                                 : null;
                               const lockField = Boolean(lockedLines && (sf.lockOnEdit || sf.name === 'product_id'));
+                              const maxFromLimit = sf.maxFrom && ln[sf.maxFrom] !== '' && ln[sf.maxFrom] !== undefined && ln[sf.maxFrom] !== null
+                                ? Number(ln[sf.maxFrom])
+                                : null;
+                              const effectiveMax = maxFromLimit !== null && Number.isFinite(maxFromLimit)
+                                ? maxFromLimit
+                                : (itemsUnchanged ? undefined : (available ?? undefined));
                               return (
                                 <Box key={sf.name}>
                                   <FieldInput
@@ -584,13 +621,18 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                                       readOnly: !!sf.readOnly || lockField,
                                       disabled: lockField,
                                       locked: lockField,
-                                      max: itemsUnchanged ? undefined : (available ?? undefined),
+                                      max: effectiveMax,
                                     }}
                                     value={ln[sf.name]}
                                     warehouseId={warehouseId}
                                     opts={sf.stockFrom ? { ...opts, [sf.stockFrom]: effectiveStock } : opts}
                                     onChange={val => setLineField(f.name, sf, i, val)}
                                   />
+                                  {sf.maxFrom && maxFromLimit !== null && Number.isFinite(maxFromLimit) && (
+                                    <FormHelperText>
+                                      Maksimal retur sesuai order: {maxFromLimit.toLocaleString('id-ID')}
+                                    </FormHelperText>
+                                  )}
                                   {sf.availableFor && waitingWarehouse && ln[sf.availableFor] && (
                                     <FormHelperText>
                                       Pilih gudang terlebih dahulu untuk melihat stok tersedia.

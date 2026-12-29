@@ -10,8 +10,17 @@
 // const PO_STATUS = ['draft', 'confirmed', 'received'];
 // const SO_STATUS = ['draft', 'confirmed', 'delivered'];
 
+const PAYMENT_METHODS = [
+  { value: 'bank_transfer', label: 'Transfer Bank' },
+  { value: 'cash', label: 'Tunai (Cash)' },
+  { value: 'qris', label: 'QRIS' },
+  { value: 'edc', label: 'Kartu / EDC' },
+  { value: 'giro', label: 'Cek / Giro' },
+];
+
 const PO_STATUS = ['confirmed'];
 const SO_STATUS = ['confirmed', 'delivered'];
+const RETURN_STATUS = ['approved', 'rejected'];
 
 export const resources = {
   users: {
@@ -83,7 +92,17 @@ export const resources = {
     fields: [
       { name: 'code', label: 'Kode', required: true, only: 'create' },
       { name: 'name', label: 'Nama akun', required: true },
-      { name: 'account_type', label: 'Tipe', type: 'select', options: ['asset', 'liability', 'equity', 'revenue', 'expense'], required: true, only: 'create' },
+      {
+        name: 'account_type', label: 'Tipe', type: 'select',
+        options: [
+          { value: 'asset', label: 'Aset (Asset)' },
+          { value: 'liability', label: 'Liabilitas / Kewajiban (Liability)' },
+          { value: 'equity', label: 'Ekuitas / Modal (Equity)' },
+          { value: 'revenue', label: 'Pendapatan (Revenue)' },
+          { value: 'expense', label: 'Beban / Biaya (Expense)' },
+        ],
+        required: true, only: 'create',
+      },
       { name: 'parent_id', label: 'Induk akun', type: 'select', optionsFrom: 'accounts', only: 'create' },
     ],
   },
@@ -163,6 +182,42 @@ export const resources = {
       },
     ],
   },
+  'purchase-returns': {
+    title: 'Retur Pembelian', path: '/api/v1/purchase-returns', detail: true, create: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    fields: [
+      {
+        name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number',
+        optionFilter: o => o.status === 'received',
+        required: true,
+        onSelect: {
+          path: '/api/v1/purchase-orders',
+          target: 'items',
+          mapFields: po => (po.warehouse_id ? { warehouse_id: po.warehouse_id } : {}),
+          map: po => (po.items || []).map(it => ({
+            po_item_id: it.id,
+            product_id: it.product_id,
+            quantity_returned: it.quantity,
+            max_quantity: it.quantity,
+          })),
+        },
+      },
+      {
+        name: 'warehouse_id', label: 'Gudang asal', type: 'select', optionsFrom: 'warehouses', required: true,
+        optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+      },
+      { name: 'return_date', label: 'Tanggal retur', type: 'date', required: true },
+      { name: 'notes', label: 'Alasan / Catatan', type: 'textarea' },
+      {
+        name: 'items', label: 'Item diretur', type: 'lines',
+        fields: [
+          { name: 'po_item_id', label: 'ID item PO', type: 'number', hidden: true, required: true },
+          { name: 'max_quantity', label: 'Maks', type: 'number', hidden: true },
+          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
+          { name: 'quantity_returned', label: 'Qty diretur', type: 'number', maxFrom: 'max_quantity', required: true },
+        ],
+      },
+    ],
+  },
   inventory: {
     title: 'Saldo Stok', path: '/api/v1/inventory', filterByWarehouse: true,
     listColumns: [
@@ -216,6 +271,42 @@ export const resources = {
       },
     ],
   },
+  'sales-returns': {
+    title: 'Retur Penjualan', path: '/api/v1/sales-returns', detail: true, create: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    fields: [
+      {
+        name: 'so_id', label: 'Sales Order', type: 'select', optionsFrom: 'sales-orders', optionLabel: 'so_number',
+        optionFilter: o => o.status === 'delivered',
+        required: true,
+        onSelect: {
+          path: '/api/v1/sales-orders',
+          target: 'items',
+          mapFields: so => (so.warehouse_id ? { warehouse_id: so.warehouse_id } : {}),
+          map: so => (so.items || []).map(it => ({
+            so_item_id: it.id,
+            product_id: it.product_id,
+            quantity_returned: it.quantity,
+            max_quantity: it.quantity,
+          })),
+        },
+      },
+      {
+        name: 'warehouse_id', label: 'Gudang tujuan', type: 'select', optionsFrom: 'warehouses', required: true,
+        optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+      },
+      { name: 'return_date', label: 'Tanggal retur', type: 'date', required: true },
+      { name: 'notes', label: 'Alasan / Catatan', type: 'textarea' },
+      {
+        name: 'items', label: 'Item diretur', type: 'lines',
+        fields: [
+          { name: 'so_item_id', label: 'ID item SO', type: 'number', hidden: true, required: true },
+          { name: 'max_quantity', label: 'Maks', type: 'number', hidden: true },
+          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
+          { name: 'quantity_returned', label: 'Qty diretur', type: 'number', maxFrom: 'max_quantity', required: true },
+        ],
+      },
+    ],
+  },
   'journal-entries': {
     title: 'Jurnal Umum', path: '/api/v1/journal-entries', detail: true, create: true,
     fields: [
@@ -237,7 +328,14 @@ export const resources = {
   payments: {
     title: 'Pembayaran', path: '/api/v1/payments', detail: true, create: true,
     fields: [
-      { name: 'payment_type', label: 'Jenis', type: 'select', options: ['receivable', 'payable'], required: true },
+      {
+        name: 'payment_type', label: 'Jenis', type: 'select',
+        options: [
+          { value: 'receivable', label: 'Penerimaan Piutang (Pelanggan)' },
+          { value: 'payable', label: 'Pembayaran Hutang (Supplier)' },
+        ],
+        required: true,
+      },
       {
         name: 'reference_id', label: 'Referensi (Piutang/Hutang)', type: 'select', required: true,
         // Pilihan bergantung pada payment_type dan hanya menampilkan tagihan/hutang yang belum lunas
@@ -246,11 +344,13 @@ export const resources = {
           receivable: {
             resource: 'accounts-receivable',
             optionFilter: o => o.status !== 'paid' && Number(o.amount || 0) - Number(o.paid_amount || 0) > 0,
+            emptyText: 'Semua piutang sudah lunas',
             label: o => `${o.so_number || 'Piutang'} • ${o.customer_name} • Sisa Rp ${Math.max(0, Number(o.amount || 0) - Number(o.paid_amount || 0)).toLocaleString('id-ID')}`,
           },
           payable: {
             resource: 'accounts-payable',
             optionFilter: o => o.status !== 'paid' && Number(o.amount || 0) - Number(o.paid_amount || 0) > 0,
+            emptyText: 'Semua hutang sudah lunas',
             label: o => `${o.po_number || 'Hutang'} • ${o.supplier_name} • Sisa Rp ${Math.max(0, Number(o.amount || 0) - Number(o.paid_amount || 0)).toLocaleString('id-ID')}`,
           },
         },
@@ -259,7 +359,7 @@ export const resources = {
       { name: 'payment_date', label: 'Tanggal bayar', type: 'date', required: true },
       {
         name: 'payment_method', label: 'Metode', type: 'select',
-        options: ['bank_transfer', 'cash', 'qris', 'edc', 'giro'],
+        options: PAYMENT_METHODS,
         default: 'bank_transfer', required: true,
       },
       {
@@ -268,6 +368,62 @@ export const resources = {
         optionLabel: a => `${a.code} - ${a.name}`,
       },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
+    ],
+  },
+  'return-refunds': {
+    title: 'Pengembalian Dana Retur', path: '/api/v1/return-refunds', detail: true, create: true,
+    fields: [
+      {
+        name: 'return_type', label: 'Jenis retur', type: 'select',
+        options: [
+          { value: 'purchase_return', label: 'Retur Pembelian (Dana Masuk dari Supplier)' },
+          { value: 'sales_return', label: 'Retur Penjualan (Dana Keluar ke Pelanggan)' },
+        ],
+        required: true,
+      },
+      {
+        name: 'reference_id', label: 'Referensi Retur', type: 'select', required: true,
+        dependsOn: 'return_type',
+        refBy: {
+          purchase_return: {
+            resource: 'purchase-returns',
+            optionFilter: o => o.status === 'approved' && Number(o.refund_amount || 0) - Number(o.refunded_amount || 0) > 0,
+            emptyText: 'Tidak ada retur pembelian approved yang memiliki sisa refund',
+            autoFill: o => ({ amount: Math.max(0, Number(o.refund_amount || 0) - Number(o.refunded_amount || 0)) }),
+            label: o => `${o.pr_number} • ${o.supplier_name} • Sisa Refund Rp ${Math.max(0, Number(o.refund_amount || 0) - Number(o.refunded_amount || 0)).toLocaleString('id-ID')}`,
+          },
+          sales_return: {
+            resource: 'sales-returns',
+            optionFilter: o => o.status === 'approved' && Number(o.refund_amount || 0) - Number(o.refunded_amount || 0) > 0,
+            emptyText: 'Tidak ada retur penjualan approved yang memiliki sisa refund',
+            autoFill: o => ({ amount: Math.max(0, Number(o.refund_amount || 0) - Number(o.refunded_amount || 0)) }),
+            label: o => `${o.sr_number} • ${o.customer_name} • Sisa Refund Rp ${Math.max(0, Number(o.refund_amount || 0) - Number(o.refunded_amount || 0)).toLocaleString('id-ID')}`,
+          },
+        },
+      },
+      {
+        name: 'account_id', label: 'Akun Kas / Bank', type: 'select', optionsFrom: 'accounts', required: true,
+        optionFilter: a => a.account_type === 'asset' && /^11/.test(String(a.code || '')) && a.is_active !== false,
+        optionLabel: a => `${a.code} - ${a.name}`,
+      },
+      { name: 'amount', label: 'Jumlah', type: 'number', required: true },
+      { name: 'refund_date', label: 'Tanggal pengembalian', type: 'date', required: true },
+      {
+        name: 'refund_method', label: 'Metode', type: 'select',
+        options: PAYMENT_METHODS,
+        default: 'bank_transfer', required: true,
+      },
+      { name: 'notes', label: 'Catatan', type: 'textarea' },
+    ],
+    listColumns: [
+      { key: 'refund_number', label: 'No. Refund' },
+      { key: 'return_type', label: 'Jenis' },
+      { key: 'return_number', label: 'No. Retur' },
+      { key: 'party_name', label: 'Supplier / Pelanggan' },
+      { key: 'account_name', label: 'Akun Kas / Bank' },
+      { key: 'amount', label: 'Jumlah' },
+      { key: 'refund_date', label: 'Tanggal' },
+      { key: 'refund_method', label: 'Metode' },
     ],
   },
   'opening-balance': {
@@ -330,7 +486,15 @@ export const resources = {
     fields: [
       { name: 'code', label: 'Kode pajak', required: true },
       { name: 'name', label: 'Nama tarif', required: true },
-      { name: 'tax_type', label: 'Berlaku untuk', type: 'select', options: ['both', 'purchase', 'sales'], default: 'both', required: true },
+      {
+        name: 'tax_type', label: 'Berlaku untuk', type: 'select',
+        options: [
+          { value: 'both', label: 'Pembelian & Penjualan' },
+          { value: 'purchase', label: 'Pembelian Saja (PPN Masukan)' },
+          { value: 'sales', label: 'Penjualan Saja (PPN Keluaran)' },
+        ],
+        default: 'both', required: true,
+      },
       { name: 'rate', label: 'Tarif (%)', type: 'number', required: true },
       { name: 'effective_from', label: 'Berlaku mulai', type: 'date', required: true },
       { name: 'effective_to', label: 'Berlaku sampai', type: 'date' },
@@ -362,15 +526,16 @@ export const reports = [
   { slug: 'cash-flow', title: 'Arus Kas' },
   { slug: 'profit-loss', title: 'Laba Rugi' },
   { slug: 'balance-sheet', title: 'Neraca' },
+  { slug: 'returns', title: 'Laporan Retur' },
 ];
 
 export const menu = [
   { group: 'Pengguna', items: ['users', 'roles'] },
   { group: 'Master Data', items: ['products', 'product-categories', 'units', 'customers', 'suppliers'] },
-  { group: 'Pengadaan', items: ['purchase-orders', 'goods-receipts'] },
+  { group: 'Pengadaan', items: ['purchase-orders', 'goods-receipts', 'purchase-returns'] },
   { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments'] },
-  { group: 'Penjualan', items: ['sales-orders'] },
-  { group: 'Keuangan', items: ['accounts', 'taxes', 'journal-entries', 'opening-balance', 'payments', 'accounts-payable', 'accounts-receivable'] },
+  { group: 'Penjualan', items: ['sales-orders', 'sales-returns'] },
+  { group: 'Keuangan', items: ['accounts', 'taxes', 'journal-entries', 'opening-balance', 'payments', 'return-refunds', 'accounts-payable', 'accounts-receivable'] },
 ];
 // ===== Kolom list per modul (menampilkan kode, bukan ID) =====
 // Jika modul tidak punya listColumns, kolom diambil otomatis dan kolom ID disembunyikan.
@@ -419,6 +584,32 @@ Object.assign(resources['goods-receipts'], {
   ],
 });
 
+Object.assign(resources['purchase-returns'], {
+  listColumns: [
+    { key: 'pr_number', label: 'No. Retur' },
+    { key: 'po_number', label: 'No. PO' },
+    { key: 'supplier_name', label: 'Supplier' },
+    { key: 'warehouse_name', label: 'Gudang' },
+    { key: 'return_date', label: 'Tanggal Retur' },
+    { key: 'total_amount', label: 'Total' },
+    { key: 'refund_amount', label: 'Nilai Refund' },
+    { key: 'refund_status', label: 'Status Refund' },
+  ],
+});
+
+Object.assign(resources['sales-returns'], {
+  listColumns: [
+    { key: 'sr_number', label: 'No. Retur' },
+    { key: 'so_number', label: 'No. SO' },
+    { key: 'customer_name', label: 'Pelanggan' },
+    { key: 'warehouse_name', label: 'Gudang' },
+    { key: 'return_date', label: 'Tanggal Retur' },
+    { key: 'total_amount', label: 'Total' },
+    { key: 'refund_amount', label: 'Nilai Refund' },
+    { key: 'refund_status', label: 'Status Refund' },
+  ],
+});
+
 Object.assign(resources.products, {
   listColumns: [
     { key: 'code', label: 'Kode' },
@@ -459,15 +650,18 @@ export const PERM = {
   suppliers: 'suppliers',
   'purchase-orders': 'purchases',
   'goods-receipts': 'purchases',
+  'purchase-returns': 'purchases',
   warehouses: 'inventory',
   inventory: 'inventory',
   'stock-movements': 'inventory',
   'stock-adjustments': 'inventory',
   'sales-orders': 'sales',
+  'sales-returns': 'sales',
   accounts: 'finance',
   taxes: 'finance',
   'journal-entries': 'finance',
   payments: 'finance',
+  'return-refunds': 'finance',
   'accounts-payable': 'finance',
   'accounts-receivable': 'finance',
   'opening-balance': 'finance',

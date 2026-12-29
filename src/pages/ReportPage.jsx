@@ -6,7 +6,7 @@ import {
 import { alpha, useTheme } from '@mui/material/styles';
 import {
   AccountBookOutlined, ArrowLeftOutlined, AuditOutlined, BarChartOutlined, CalendarOutlined,
-  DollarOutlined, RightOutlined, RiseOutlined, ShopOutlined, ShoppingOutlined,
+  DollarOutlined, RightOutlined, RiseOutlined, RollbackOutlined, ShopOutlined, ShoppingOutlined,
   SwapOutlined, WalletOutlined,
 } from '@ant-design/icons';
 import { api, errMsg } from '../api/client';
@@ -30,6 +30,7 @@ const META = {
   'cash-flow': { icon: DollarOutlined, color: '#52c41a', desc: 'Arus kas masuk dan keluar' },
   'profit-loss': { icon: BarChartOutlined, color: '#eb2f96', desc: 'Pendapatan dikurangi beban' },
   'balance-sheet': { icon: AuditOutlined, color: '#2f54eb', desc: 'Aset, liabilitas, dan ekuitas' },
+  returns: { icon: RollbackOutlined, color: '#fa8c16', desc: 'Ringkasan retur pembelian, retur penjualan, dan status refund' },
 };
 
 const today = () => new Date().toISOString().slice(0, 10);

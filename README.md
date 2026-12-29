@@ -310,19 +310,22 @@ Browser memanggil API langsung dari komputer Anda, bukan dari dalam container. K
 | Suppliers | `/api/v1/suppliers` (CRUD) |
 | Purchase order | `/api/v1/purchase-orders` (list, detail, create, update, `PATCH /{id}/status`) |
 | Goods receipt | `/api/v1/goods-receipts` (list, detail, create; mendukung filter `warehouse_id`) |
+| Retur pembelian | `/api/v1/purchase-returns` (list, detail, create; mendukung filter `warehouse_id`) |
 | Gudang | `/api/v1/warehouses` (CRUD) |
 | Saldo stok | `GET /api/v1/inventory` (mendukung filter `warehouse_id`) |
 | Pergerakan stok | `GET /api/v1/inventory/movements` (mendukung filter `warehouse_id`) |
 | Penyesuaian stok | `POST /api/v1/inventory/adjustments` (memerlukan `warehouse_id`) |
 | Sales order | `/api/v1/sales-orders` (list, detail, create, update, `PATCH /{id}/status`; mendukung filter `warehouse_id`) |
+| Retur penjualan | `/api/v1/sales-returns` (list, detail, create; mendukung filter `warehouse_id`) |
 | Chart of accounts | `/api/v1/accounts` (list, detail, create, update) |
 | Tarif pajak | `/api/v1/taxes` (CRUD; mendukung `?tax_type=` dan `?date=`) |
 | Jurnal umum | `/api/v1/journal-entries` (list, detail, create) |
 | Pembayaran | `/api/v1/payments` (list, detail, create) |
+| Pengembalian dana retur | `/api/v1/return-refunds` (list, detail, create) |
 | Hutang / piutang | `GET /api/v1/accounts-payable`, `GET /api/v1/accounts-receivable` |
 | Laporan | `GET /api/v1/reports/{slug}?start_date=&end_date=`; neraca memakai `as_of_date` |
 
-Slug laporan: `sales`, `purchases`, `inventory`, `stock-movements`, `accounts-payable`, `accounts-receivable`, `cash-flow`, `profit-loss`, `balance-sheet`.
+Slug laporan: `sales`, `purchases`, `inventory`, `stock-movements`, `accounts-payable`, `accounts-receivable`, `cash-flow`, `profit-loss`, `balance-sheet`, `returns`.
 
 ### Permission
 
