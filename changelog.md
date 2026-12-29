@@ -6,6 +6,7 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Changed
 
+- Memperbarui `Dashboard.jsx` dan `src/utils/report.js` agar periode laporan penjualan di dashboard bersifat dinamis (filter `Tanggal mulai`, `Tanggal akhir`, dan tombol reset `Bulan ini`) dengan default awal bulan berjalan sampai hari ini (`getDefaultDashboardPeriod`), serta grafik otomatis menyesuaikan mode harian (rentang <= 45 hari) atau bulanan (`buildSalesChartSeries`).
 - Merapikan seluruh opsi dropdown statis (`FormModal.jsx`, `src/config/resources.js`) agar mendukung pasangan `{ value, label }` berbahasa Indonesia yang jelas (`Jenis retur`, `Metode`, `Jenis pembayaran`, `Tipe akun`, dan `Berlaku untuk` pada Tarif Pajak) menggantikan kode mentah seperti `purchase_return` atau `bank_transfer`.
 - Menyembunyikan seluruh field ID teknis (`id`, `*_id`, `*_by`, `#id`) dari tampilan pengguna di `DetailView`, `DataView`, `ResourcePage`, `AuditLog`, `Dashboard`, `PrintDocument`, serta field `po_item_id` di form `Goods Receipt` menggunakan helper baru `src/utils/display.js`.
 - Memperbaiki urutan `HERO_TITLE_KEYS` di `DetailView.jsx` agar `gr_number` diprioritaskan menjadi judul utama pada halaman detail `Goods Receipt`.

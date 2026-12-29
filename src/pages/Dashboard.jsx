@@ -2,26 +2,27 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
 import {
-  Box, Chip, List, ListItemButton, ListItemText, Stack, Typography,
+  Box, Button, Chip, List, ListItemButton, ListItemText, Stack, TextField, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
-  AppstoreOutlined, FileTextOutlined, RightOutlined, ShoppingCartOutlined,
-  TeamOutlined, WarningOutlined,
+  AppstoreOutlined, CalendarOutlined, FileTextOutlined, ReloadOutlined,
+  RightOutlined, ShoppingCartOutlined, TeamOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { resources } from '../config/resources';
 import { formatDate } from '../utils/date';
+import { buildSalesChartSeries, getDefaultDashboardPeriod } from '../utils/report';
 import { label } from '../components/DataView';
 import { SkeletonLines } from '../components/Loading';
 import MainCard from '../components/MainCard';
 import AnalyticEcommerce from '../components/AnalyticEcommerce';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const rp = n => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
-const isMoney = k => /amount|total|price|sales|revenue|profit|balance|cost|value|debit|credit/i.test(k);
+const isMoney = k => /amount|total|price|sales|revenue|profit|balance|cost|value|debit|credit/i.test(k) && !/orders|count|items|qty|quantity/i.test(k);
 const safe = p => p.then(r => r.data).catch(() => null);
+const SUMMARY_ORDER = ['total_sales', 'sales_returns', 'net_sales', 'total_orders'];
 
 const greet = () => {
   const h = new Date().getHours();
@@ -37,32 +38,19 @@ const STATUS_COLOR = {
   cancelled: 'error',
 };
 
-function buildMonthly(details) {
-  const sums = Array(12).fill(0);
-  (Array.isArray(details) ? details : []).forEach(row => {
-    const dk = Object.keys(row).find(k => /date/i.test(k));
-    const tk = Object.keys(row).find(k => /total|amount/i.test(k));
-    if (!dk || !tk || !row[dk]) return;
-    const d = new Date(String(row[dk]).slice(0, 10) + 'T00:00:00');
-    if (!isNaN(d)) sums[d.getMonth()] += Number(row[tk]) || 0;
-  });
-  return MONTHS.map((lbl, i) => ({ label: lbl, value: sums[i] }));
-}
-
 export default function Dashboard() {
   const theme = useTheme();
   const { user, can } = useAuth();
+  const canReadReports = can('reports:read');
+  const [period, setPeriod] = useState(() => getDefaultDashboardPeriod());
   const [kpi, setKpi] = useState(null);
   const [recent, setRecent] = useState({ so: [], po: [] });
   const [lowStock, setLowStock] = useState([]);
-  const [monthly, setMonthly] = useState([]);
+  const [chartSeries, setChartSeries] = useState(() => buildSalesChartSeries([], period.startDate, period.endDate));
   const [summary, setSummary] = useState([]);
+  const [salesLoading, setSalesLoading] = useState(false);
 
   useEffect(() => {
-    const range = {
-      start_date: `${new Date().getFullYear()}-01-01`,
-      end_date: new Date().toISOString().slice(0, 10),
-    };
     const count = k => safe(api.get(resources[k].path, { params: { page: 1, per_page: 1 } }))
       .then(b => b?.meta?.total ?? 0);
     const list = (path, params) => safe(api.get(path, { params })).then(b => b?.data || []);
@@ -72,20 +60,46 @@ export default function Dashboard() {
       can('customers:read') ? count('customers') : 0,
       can('purchases:read') ? count('purchase-orders') : 0,
       can('sales:read') ? count('sales-orders') : 0,
-      can('reports:read') ? safe(api.get('/api/v1/reports/sales', { params: range })) : null,
       can('sales:read') ? list('/api/v1/sales-orders', { per_page: 5 }) : [],
       can('purchases:read') ? list('/api/v1/purchase-orders', { per_page: 5 }) : [],
       can('inventory:read') ? list('/api/v1/inventory', { per_page: 100 }) : [],
-    ]).then(([prod, cust, po, so, rep, sos, pos, inv]) => {
+    ]).then(([prod, cust, po, so, sos, pos, inv]) => {
       setKpi({ prod, cust, po, so });
       setRecent({ so: sos, po: pos });
       setLowStock(inv.filter(x => Number(x.quantity) <= 5));
-      const rd = rep?.data || {};
-      setSummary(Object.entries(rd.summary || {}).filter(([, v]) => v === null || typeof v !== 'object'));
-      setMonthly(buildMonthly(rd.details));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!canReadReports) return;
+    if (!period.startDate || !period.endDate || period.startDate > period.endDate) return;
+
+    let active = true;
+    setSalesLoading(true);
+    safe(api.get('/api/v1/reports/sales', {
+      params: { start_date: period.startDate, end_date: period.endDate },
+    })).then((rep) => {
+      if (!active) return;
+      const rd = rep?.data || {};
+      const entries = Object.entries(rd.summary || {})
+        .filter(([k, v]) => !['period_start', 'period_end'].includes(k) && (v === null || typeof v !== 'object'))
+        .sort(([a], [b]) => {
+          const ia = SUMMARY_ORDER.indexOf(a);
+          const ib = SUMMARY_ORDER.indexOf(b);
+          if (ia === -1 && ib === -1) return 0;
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        });
+      setSummary(entries);
+      setChartSeries(buildSalesChartSeries(rd.details, period.startDate, period.endDate));
+    }).finally(() => {
+      if (active) setSalesLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [canReadReports, period.startDate, period.endDate]);
 
   const cards = [
     { key: 'prod', label: 'Total Produk', to: '/r/products', icon: <AppstoreOutlined />, color: 'primary', perm: 'products:read' },
@@ -94,8 +108,9 @@ export default function Dashboard() {
     { key: 'so', label: 'Sales Order', to: '/r/sales-orders', icon: <ShoppingCartOutlined />, color: 'success', perm: 'sales:read' },
   ].filter(c => can(c.perm));
 
-  const hasChart = monthly.some(m => m.value > 0);
-  const year = new Date().getFullYear();
+  const chartPoints = chartSeries.points;
+  const hasChart = chartPoints.some(m => m.value > 0);
+  const invalidPeriod = Boolean(period.startDate && period.endDate && period.startDate > period.endDate);
 
   const chartOptions = useMemo(() => ({
     chart: {
@@ -106,7 +121,7 @@ export default function Dashboard() {
     },
     plotOptions: {
       bar: {
-        columnWidth: '48%',
+        columnWidth: chartSeries.mode === 'daily' && chartPoints.length > 18 ? '62%' : '48%',
         borderRadius: 5,
         borderRadiusApplication: 'end',
       },
@@ -124,10 +139,13 @@ export default function Dashboard() {
       },
     },
     xaxis: {
-      categories: monthly.map(m => m.label),
+      categories: chartPoints.map(m => m.label),
       axisBorder: { show: false },
       axisTicks: { show: false },
-      labels: { style: { colors: theme.palette.text.secondary, fontSize: '12px' } },
+      labels: {
+        rotate: chartSeries.mode === 'daily' && chartPoints.length > 15 ? -35 : 0,
+        style: { colors: theme.palette.text.secondary, fontSize: '12px' },
+      },
     },
     yaxis: {
       labels: {
@@ -143,7 +161,7 @@ export default function Dashboard() {
       theme: theme.palette.mode,
       y: { formatter: val => rp(val) },
     },
-  }), [monthly, theme]);
+  }), [chartPoints, chartSeries.mode, theme]);
 
   return (
     <Stack spacing={2.5}>
@@ -207,6 +225,58 @@ export default function Dashboard() {
         </Box>
       )}
 
+      {canReadReports && (
+        <MainCard contentSX={{ p: 2 }}>
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={1.5}
+            alignItems={{ xs: 'stretch', md: 'center' }}
+            justifyContent="space-between"
+          >
+            <Stack direction="row" spacing={1} alignItems="center">
+              <CalendarOutlined style={{ color: theme.palette.primary.main }} />
+              <Box>
+                <Typography variant="subtitle1" fontWeight={600}>
+                  Periode Laporan Penjualan
+                </Typography>
+                <Typography variant="caption" color={invalidPeriod ? 'error.main' : 'text.secondary'}>
+                  {invalidPeriod
+                    ? 'Tanggal mulai tidak boleh lebih besar dari tanggal akhir.'
+                    : `${formatDate(period.startDate)} – ${formatDate(period.endDate)}`}
+                </Typography>
+              </Box>
+            </Stack>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ xs: 'stretch', sm: 'center' }}>
+              <TextField
+                label="Tanggal mulai"
+                type="date"
+                size="small"
+                value={period.startDate}
+                onChange={(e) => setPeriod(prev => ({ ...prev, startDate: e.target.value }))}
+                InputLabelProps={{ shrink: true }}
+              />
+              <TextField
+                label="Tanggal akhir"
+                type="date"
+                size="small"
+                value={period.endDate}
+                onChange={(e) => setPeriod(prev => ({ ...prev, endDate: e.target.value }))}
+                InputLabelProps={{ shrink: true }}
+              />
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<ReloadOutlined />}
+                onClick={() => setPeriod(getDefaultDashboardPeriod())}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                Bulan ini
+              </Button>
+            </Stack>
+          </Stack>
+        </MainCard>
+      )}
+
       {summary.length > 0 && (
         <Box
           sx={{
@@ -219,6 +289,7 @@ export default function Dashboard() {
             <AnalyticEcommerce
               key={k}
               title={label(k)}
+              loading={salesLoading}
               count={isMoney(k) && typeof v === 'number' ? rp(v) : String(v ?? '-')}
             />
           ))}
@@ -233,9 +304,9 @@ export default function Dashboard() {
         }}
       >
         <MainCard
-          title={`Penjualan ${year}`}
+          title={`Penjualan (${formatDate(period.startDate)} – ${formatDate(period.endDate)})`}
           secondary={
-            can('reports:read') ? (
+            canReadReports ? (
               <Typography
                 component={Link}
                 to="/reports/sales"
@@ -248,16 +319,18 @@ export default function Dashboard() {
             ) : null
           }
         >
-          {!hasChart ? (
+          {salesLoading ? (
+            <SkeletonLines rows={5} />
+          ) : !hasChart ? (
             <Box sx={{ py: 8, textAlign: 'center' }}>
               <Typography variant="body1" color="text.secondary">
-                Belum ada data penjualan tahun ini.
+                Belum ada data penjualan pada periode ini.
               </Typography>
             </Box>
           ) : (
             <ReactApexChart
               options={chartOptions}
-              series={[{ name: 'Penjualan', data: monthly.map(m => m.value) }]}
+              series={[{ name: 'Penjualan', data: chartPoints.map(m => m.value) }]}
               type="bar"
               height={290}
             />
