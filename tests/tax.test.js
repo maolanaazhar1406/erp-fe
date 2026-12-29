@@ -101,3 +101,43 @@ test('filterSelectOptions hides non-confirmed purchase orders from goods receipt
   const filtered = filterSelectOptions(orders, { optionFilter: o => o.status === 'confirmed' });
   assert.deepEqual(filtered.map(o => o.po_number), ['PO-20261229-0002']);
 });
+
+test('filterSelectOptions hides paid payable and receivable entries from payment reference select', () => {
+  const isUnpaid = o => o.status !== 'paid' && Number(o.amount || 0) - Number(o.paid_amount || 0) > 0;
+
+  const payables = [
+    { id: 1, po_number: 'PO-001', amount: 120000000, paid_amount: 120000000, status: 'paid' },
+    { id: 2, po_number: 'PO-002', amount: 16800000, paid_amount: 0, status: 'unpaid' },
+    { id: 3, po_number: 'PO-003', amount: 10000000, paid_amount: 4000000, status: 'partial' },
+  ];
+  assert.deepEqual(
+    filterSelectOptions(payables, { optionFilter: isUnpaid }).map(x => x.po_number),
+    ['PO-002', 'PO-003'],
+  );
+
+  const receivables = [
+    { id: 1, so_number: 'SO-001', amount: 130000000, paid_amount: 130000000, status: 'paid' },
+    { id: 2, so_number: 'SO-002', amount: 5000000, paid_amount: 1000000, status: 'partial' },
+  ];
+  assert.deepEqual(
+    filterSelectOptions(receivables, { optionFilter: isUnpaid }).map(x => x.so_number),
+    ['SO-002'],
+  );
+});
+
+test('filterSelectOptions limits payment account options to active 11xx cash and bank assets', () => {
+  const accounts = [
+    { id: 1, code: '1000', name: 'Assets', account_type: 'asset', is_active: true },
+    { id: 2, code: '1100', name: 'Cash', account_type: 'asset', is_active: true },
+    { id: 3, code: '1110', name: 'Bank BCA', account_type: 'asset', is_active: true },
+    { id: 4, code: '1120', name: 'Bank Mandiri', account_type: 'asset', is_active: true },
+    { id: 5, code: '1130', name: 'Bank Nonaktif', account_type: 'asset', is_active: false },
+    { id: 6, code: '2100', name: 'Accounts Payable', account_type: 'liability', is_active: true },
+  ];
+  const isCashOrBank = a => a.account_type === 'asset' && /^11/.test(String(a.code || '')) && a.is_active !== false;
+
+  assert.deepEqual(
+    filterSelectOptions(accounts, { optionFilter: isCashOrBank }).map(a => a.code),
+    ['1100', '1110', '1120'],
+  );
+});

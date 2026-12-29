@@ -33,6 +33,7 @@ const DOCS = {
       ['Jenis', d.payment_type === 'receivable' ? 'Penerimaan' : 'Pengeluaran'],
       ['Tanggal bayar', formatDate(d.payment_date)],
       ['Metode', d.payment_method],
+      ...(d.account_name ? [['Akun Kas / Bank', d.account_code ? `${d.account_code} - ${d.account_name}` : d.account_name]] : []),
     ],
     items: () => [],
     total: d => d.amount,

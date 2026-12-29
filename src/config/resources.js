@@ -239,23 +239,34 @@ export const resources = {
     fields: [
       { name: 'payment_type', label: 'Jenis', type: 'select', options: ['receivable', 'payable'], required: true },
       {
-        name: 'reference_id', label: 'Referensi (SO/PO)', type: 'select', required: true,
-        // Pilihan bergantung pada payment_type
+        name: 'reference_id', label: 'Referensi (Piutang/Hutang)', type: 'select', required: true,
+        // Pilihan bergantung pada payment_type dan hanya menampilkan tagihan/hutang yang belum lunas
         dependsOn: 'payment_type',
         refBy: {
           receivable: {
-            resource: 'sales-orders',
-            label: o => `${o.so_number} • ${o.customer_name} • Rp ${Number(o.total_amount || 0).toLocaleString('id-ID')}`,
+            resource: 'accounts-receivable',
+            optionFilter: o => o.status !== 'paid' && Number(o.amount || 0) - Number(o.paid_amount || 0) > 0,
+            label: o => `${o.so_number || 'Piutang'} • ${o.customer_name} • Sisa Rp ${Math.max(0, Number(o.amount || 0) - Number(o.paid_amount || 0)).toLocaleString('id-ID')}`,
           },
           payable: {
-            resource: 'purchase-orders',
-            label: o => `${o.po_number} • ${o.supplier_name} • Rp ${Number(o.total_amount || 0).toLocaleString('id-ID')}`,
+            resource: 'accounts-payable',
+            optionFilter: o => o.status !== 'paid' && Number(o.amount || 0) - Number(o.paid_amount || 0) > 0,
+            label: o => `${o.po_number || 'Hutang'} • ${o.supplier_name} • Sisa Rp ${Math.max(0, Number(o.amount || 0) - Number(o.paid_amount || 0)).toLocaleString('id-ID')}`,
           },
         },
       },
       { name: 'amount', label: 'Jumlah', type: 'number', required: true },
       { name: 'payment_date', label: 'Tanggal bayar', type: 'date', required: true },
-      { name: 'payment_method', label: 'Metode', default: 'bank_transfer' },
+      {
+        name: 'payment_method', label: 'Metode', type: 'select',
+        options: ['bank_transfer', 'cash', 'qris', 'edc', 'giro'],
+        default: 'bank_transfer', required: true,
+      },
+      {
+        name: 'account_id', label: 'Akun Kas / Bank', type: 'select', optionsFrom: 'accounts', required: true,
+        optionFilter: a => a.account_type === 'asset' && /^11/.test(String(a.code || '')) && a.is_active !== false,
+        optionLabel: a => `${a.code} - ${a.name}`,
+      },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
     ],
   },
@@ -368,6 +379,7 @@ Object.assign(resources.payments, {
     { key: 'payment_number', label: 'No. Pembayaran' },
     { key: 'payment_type', label: 'Jenis' },
     { key: 'number', label: 'No. Referensi (SO/PO)' },
+    { key: 'account_name', label: 'Akun Kas / Bank' },
     { key: 'amount', label: 'Jumlah' },
     { key: 'payment_date', label: 'Tanggal' },
     { key: 'payment_method', label: 'Metode' },

@@ -90,7 +90,7 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
     if (f.refBy) {
       if (!ref) placeholder = 'Pilih jenis dulu';
       else if (!opts[refKey]) placeholder = 'Memuat...';
-      else list = opts[refKey].map(o => ({ value: o.id, label: ref.label(o) }));
+      else list = filterSelectOptions(opts[refKey], ref).map(o => ({ value: o.id, label: ref.label(o) }));
     } else if (f.options) {
       list = f.options.map(o => ({ value: o, label: o }));
     } else {

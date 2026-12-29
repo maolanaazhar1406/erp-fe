@@ -18,12 +18,14 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Fixed
 
+- Memperbaiki dropdown **Referensi** pada form **Pembayaran** (`src/config/resources.js`, `FormModal.jsx`): sumber data kini mengambil dari `accounts-payable` (`payable`) dan `accounts-receivable` (`receivable`) sesuai ID referensi yang diharapkan backend, menyembunyikan tagihan/hutang yang sudah lunas (`status === 'paid'`), dan menampilkan sisa nominal yang belum dibayar.
 - Menyaring dropdown **Purchase Order** pada form **Goods Receipt** (`src/config/resources.js`, `FormModal.jsx`, `src/utils/form.js`) agar hanya menampilkan PO berstatus `confirmed` dan menyembunyikan PO yang sudah diterima (`received`), masih `draft`, atau `cancelled`.
 - Memperbaiki validasi stok saat mengedit **Sales Order** (misalnya saat menambahkan/mengubah pajak): `FormModal` dan `src/utils/form.js` kini mengembalikan porsi stok yang direservasi oleh order yang sedang diedit (`getEffectiveInventoryForOrder`) serta tidak memblokir input kuantitas bila item & gudang tidak berubah (`areOrderItemsUnchanged`). Tombol **Edit** untuk order berstatus non-`draft` juga disembunyikan di `ResourcePage.jsx` sesuai aturan workflow backend.
 - Memperbaiki form **Penyesuaian Stok** agar mengizinkan input angka negatif (`allowNegative: true` pada `FormModal.jsx`) dan menyelaraskan field alasan penyesuaian ke `notes` sesuai API backend.
 
 ### Added
 
+- Menambahkan pilihan **Akun Kas / Bank (`account_id`)** serta pilihan **Metode Pembayaran** (`bank_transfer`, `cash`, `qris`, `edc`, `giro`) pada form **Pembayaran** (`src/config/resources.js`, `PrintDocument.jsx`), serta menampilkan kolom `Akun Kas / Bank` pada daftar dan cetak bukti pembayaran.
 - Menambahkan dukungan **Pajak Dinamis (PPN Masukan & PPN Keluaran)** yang dapat dikonfigurasi per tahun/periode dan masuk ke Neraca:
   - Menambahkan modul CRUD **Tarif Pajak** (`/api/v1/taxes`) di grup menu **Keuangan** dengan field `tax_type`, `rate`, `effective_from`, `effective_to`, `is_default`, dan `is_active`.
   - Menambahkan pilihan `tax_id` (opsional, default otomatis mengikuti tanggal order) serta ringkasan real-time **Subtotal + Pajak + Estimasi Total** pada form **Purchase Order** dan **Sales Order** (`FormModal.jsx`, `src/utils/form.js`).
