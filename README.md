@@ -316,6 +316,7 @@ Browser memanggil API langsung dari komputer Anda, bukan dari dalam container. K
 | Penyesuaian stok | `POST /api/v1/inventory/adjustments` (memerlukan `warehouse_id`) |
 | Sales order | `/api/v1/sales-orders` (list, detail, create, update, `PATCH /{id}/status`; mendukung filter `warehouse_id`) |
 | Chart of accounts | `/api/v1/accounts` (list, detail, create, update) |
+| Tarif pajak | `/api/v1/taxes` (CRUD; mendukung `?tax_type=` dan `?date=`) |
 | Jurnal umum | `/api/v1/journal-entries` (list, detail, create) |
 | Pembayaran | `/api/v1/payments` (list, detail, create) |
 | Hutang / piutang | `GET /api/v1/accounts-payable`, `GET /api/v1/accounts-receivable` |

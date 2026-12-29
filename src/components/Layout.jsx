@@ -11,7 +11,7 @@ import {
   SafetyCertificateOutlined, AppstoreOutlined, TagsOutlined, ColumnWidthOutlined,
   SolutionOutlined, CarOutlined, FileTextOutlined, CarryOutOutlined, SwapOutlined,
   SlidersOutlined, BookOutlined, AuditOutlined, CreditCardOutlined, AccountBookOutlined,
-  WalletOutlined, HistoryOutlined, ReconciliationOutlined, HomeOutlined,
+  WalletOutlined, HistoryOutlined, ReconciliationOutlined, HomeOutlined, PercentageOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { resources, menu, permFor } from '../config/resources';
@@ -47,6 +47,7 @@ const ITEM_ICONS = {
   'stock-adjustments': SlidersOutlined,
   'sales-orders': ShoppingCartOutlined,
   accounts: BookOutlined,
+  taxes: PercentageOutlined,
   'journal-entries': ReconciliationOutlined,
   payments: CreditCardOutlined,
   'accounts-payable': AccountBookOutlined,

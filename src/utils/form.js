@@ -70,3 +70,33 @@ export function validateAvailableQuantities(
   }
   return null;
 }
+
+export function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+export function findEffectiveTaxRate(taxes = [], taxId = null, orderDate = '', scope = 'both') {
+  if (taxId !== '' && taxId !== null && taxId !== undefined) {
+    const selected = taxes.find(t => String(t.id) === String(taxId));
+    return selected || null;
+  }
+  const date = String(orderDate || '').slice(0, 10);
+  const candidates = taxes.filter(t => {
+    if (t.is_active === false || !t.is_default) return false;
+    if (t.tax_type && t.tax_type !== 'both' && t.tax_type !== scope) return false;
+    if (date && t.effective_from && date < String(t.effective_from).slice(0, 10)) return false;
+    if (date && t.effective_to && date > String(t.effective_to).slice(0, 10)) return false;
+    return true;
+  });
+  return candidates[0] || null;
+}
+
+export function calculateOrderTotals(lines = [], taxRate = 0, quantityField = 'quantity', priceField = 'unit_price') {
+  const subtotal = roundMoney(
+    lines.reduce((sum, line) => sum + (Number(line[quantityField]) || 0) * (Number(line[priceField]) || 0), 0),
+  );
+  const rate = Number(taxRate) || 0;
+  const taxAmount = roundMoney((subtotal * rate) / 100);
+  const totalAmount = roundMoney(subtotal + taxAmount);
+  return { subtotal, taxRate: rate, taxAmount, totalAmount };
+}

@@ -112,7 +112,15 @@ export default function PrintDocument() {
           </table>
         )}
 
-        <div className="sheet-total"><span>Total</span><b>{rp(total)}</b></div>
+        <div className="sheet-total">
+          {(Number(d.tax_amount) > 0 || Number(d.subtotal) > 0) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', marginRight: 24, fontSize: 13 }}>
+              <span>Subtotal: {rp(d.subtotal ?? sumItems)}</span>
+              <span>Pajak ({Number(d.tax_rate || 0)}%): {rp(d.tax_amount || 0)}</span>
+            </div>
+          )}
+          <span>Total</span><b>{rp(total)}</b>
+        </div>
         {d.notes && <p className="sheet-notes"><b>Catatan:</b> {d.notes}</p>}
 
         <footer className="sheet-sign">

@@ -89,9 +89,14 @@ export const resources = {
   },
   'purchase-orders': {
     title: 'Purchase Order', path: '/api/v1/purchase-orders', detail: true, create: true, update: true, statuses: PO_STATUS,
+    orderSummary: { taxField: 'tax_id', taxesFrom: 'taxes', dateField: 'order_date', scope: 'purchase', linesField: 'items' },
     fields: [
       { name: 'supplier_id', label: 'Supplier', type: 'select', optionsFrom: 'suppliers', required: true },
       { name: 'order_date', label: 'Tanggal order', type: 'date', required: true },
+      {
+        name: 'tax_id', label: 'Pajak pembelian (opsional, default sesuai tanggal)', type: 'select', optionsFrom: 'taxes',
+        optionLabel: t => `${t.name} (${t.rate}%)`,
+      },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
         name: 'items', label: 'Item', type: 'lines',
@@ -180,6 +185,7 @@ export const resources = {
   },
   'sales-orders': {
     title: 'Sales Order', path: '/api/v1/sales-orders', detail: true, create: true, update: true, statuses: SO_STATUS, filterByWarehouse: true,
+    orderSummary: { taxField: 'tax_id', taxesFrom: 'taxes', dateField: 'order_date', scope: 'sales', linesField: 'items' },
     fields: [
       { name: 'customer_id', label: 'Pelanggan', type: 'select', optionsFrom: 'customers', required: true },
       {
@@ -187,6 +193,10 @@ export const resources = {
         optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
       },
       { name: 'order_date', label: 'Tanggal order', type: 'date', required: true },
+      {
+        name: 'tax_id', label: 'Pajak penjualan (opsional, default sesuai tanggal)', type: 'select', optionsFrom: 'taxes',
+        optionLabel: t => `${t.name} (${t.rate}%)`,
+      },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
         name: 'items', label: 'Item', type: 'lines',
@@ -302,6 +312,29 @@ export const resources = {
       },
     ],
   },
+  taxes: {
+    title: 'Tarif Pajak', path: '/api/v1/taxes', detail: true, create: true, update: true, remove: true,
+    fields: [
+      { name: 'code', label: 'Kode pajak', required: true },
+      { name: 'name', label: 'Nama tarif', required: true },
+      { name: 'tax_type', label: 'Berlaku untuk', type: 'select', options: ['both', 'purchase', 'sales'], default: 'both', required: true },
+      { name: 'rate', label: 'Tarif (%)', type: 'number', required: true },
+      { name: 'effective_from', label: 'Berlaku mulai', type: 'date', required: true },
+      { name: 'effective_to', label: 'Berlaku sampai', type: 'date' },
+      { name: 'is_default', label: 'Jadikan tarif default', type: 'checkbox', default: false },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+    listColumns: [
+      { key: 'code', label: 'Kode' },
+      { key: 'name', label: 'Nama Tarif' },
+      { key: 'tax_type', label: 'Jenis' },
+      { key: 'rate', label: 'Tarif (%)' },
+      { key: 'effective_from', label: 'Mulai' },
+      { key: 'effective_to', label: 'Sampai' },
+      { key: 'is_default', label: 'Default' },
+      { key: 'is_active', label: 'Aktif' },
+    ],
+  },
   'accounts-payable': { title: 'Hutang (AP)', path: '/api/v1/accounts-payable' },
   'accounts-receivable': { title: 'Piutang (AR)', path: '/api/v1/accounts-receivable' },
 };
@@ -324,7 +357,7 @@ export const menu = [
   { group: 'Pengadaan', items: ['purchase-orders', 'goods-receipts'] },
   { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments'] },
   { group: 'Penjualan', items: ['sales-orders'] },
-  { group: 'Keuangan', items: ['accounts', 'journal-entries', 'opening-balance', 'payments', 'accounts-payable', 'accounts-receivable'] },
+  { group: 'Keuangan', items: ['accounts', 'taxes', 'journal-entries', 'opening-balance', 'payments', 'accounts-payable', 'accounts-receivable'] },
 ];
 // ===== Kolom list per modul (menampilkan kode, bukan ID) =====
 // Jika modul tidak punya listColumns, kolom diambil otomatis dan kolom ID disembunyikan.
@@ -344,8 +377,9 @@ Object.assign(resources['purchase-orders'], {
     { key: 'po_number', label: 'No. PO' },
     { key: 'supplier_name', label: 'Supplier' },
     { key: 'order_date', label: 'Tanggal Order' },
+    { key: 'subtotal', label: 'Subtotal' },
+    { key: 'tax_amount', label: 'Pajak' },
     { key: 'total_amount', label: 'Total' },
-    { key: 'notes', label: 'Catatan' },
   ],
 });
 
@@ -355,8 +389,9 @@ Object.assign(resources['sales-orders'], {
     { key: 'customer_name', label: 'Pelanggan' },
     { key: 'warehouse_name', label: 'Gudang' },
     { key: 'order_date', label: 'Tanggal Order' },
+    { key: 'subtotal', label: 'Subtotal' },
+    { key: 'tax_amount', label: 'Pajak' },
     { key: 'total_amount', label: 'Total' },
-    { key: 'notes', label: 'Catatan' },
   ],
 });
 
@@ -416,6 +451,7 @@ export const PERM = {
   'stock-adjustments': 'inventory',
   'sales-orders': 'sales',
   accounts: 'finance',
+  taxes: 'finance',
   'journal-entries': 'finance',
   payments: 'finance',
   'accounts-payable': 'finance',

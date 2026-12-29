@@ -10,6 +10,8 @@ import { api, errMsg } from '../api/client';
 import { resources } from '../config/resources';
 import {
   applyLineFieldChange,
+  calculateOrderTotals,
+  findEffectiveTaxRate,
   getAvailableQuantity,
   getStockForProduct,
   hasWarehouseFilter,
@@ -32,6 +34,7 @@ function initialValues(fields, row) {
         : Array.from({ length: f.minRows ?? 1 }, () => emptyLine(f))];
     }
     if (f.type === 'permissions') return [f.name, row?.permissions?.map(p => p.id) ?? []];
+    if (f.type === 'checkbox') return [f.name, row?.[f.name] ?? f.default ?? false];
     const val = row?.[f.name];
     return [f.name, val ?? f.default ?? ''];
   }));
@@ -39,6 +42,7 @@ function initialValues(fields, row) {
 
 const toPayload = (f, val) => {
   if (f.type === 'number') return val === '' ? null : Number(val);
+  if (f.type === 'checkbox') return Boolean(val);
   if (f.type === 'lines') return val.map(line => Object.fromEntries(f.fields.map(sf => [sf.name, toPayload(sf, line[sf.name])])));
   if (f.type === 'select') return val === '' ? null : (isNaN(val) ? val : Number(val));
   return val;
@@ -128,6 +132,21 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
           ))}
         </Select>
       </FormControl>
+    );
+  }
+
+  if (f.type === 'checkbox') {
+    return (
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={Boolean(value)}
+            onChange={e => onChange(e.target.checked)}
+          />
+        }
+        label={<Typography variant="body2">{f.label}</Typography>}
+      />
     );
   }
 
@@ -562,6 +581,41 @@ export default function FormModal({ r, row, onClose, onSaved }) {
           ))}
 
           {err && <Alert severity="error">{err}</Alert>}
+
+          {r.orderSummary && (() => {
+            const cfg = r.orderSummary;
+            const selectedTax = findEffectiveTaxRate(
+              opts[cfg.taxesFrom] || [],
+              v[cfg.taxField],
+              v[cfg.dateField],
+              cfg.scope,
+            );
+            const totals = calculateOrderTotals(v[cfg.linesField] || [], selectedTax?.rate ?? 0);
+            const rp = n => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
+            return (
+              <Paper variant="outlined" sx={{ p: 1.75, borderRadius: 1.5, bgcolor: 'background.default' }}>
+                <Stack spacing={0.5}>
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="body2" color="text.secondary">Subtotal</Typography>
+                    <Typography variant="body2">{rp(totals.subtotal)}</Typography>
+                  </Stack>
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="body2" color="text.secondary">
+                      Pajak {selectedTax ? `(${selectedTax.name} • ${selectedTax.rate}%)` : '(0%)'}
+                    </Typography>
+                    <Typography variant="body2">{rp(totals.taxAmount)}</Typography>
+                  </Stack>
+                  <Divider sx={{ my: 0.5 }} />
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="subtitle1" fontWeight={700}>Estimasi Total</Typography>
+                    <Typography variant="subtitle1" fontWeight={700} color="primary.main">
+                      {rp(totals.totalAmount)}
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </Paper>
+            );
+          })()}
         </DialogContent>
 
         <Divider />

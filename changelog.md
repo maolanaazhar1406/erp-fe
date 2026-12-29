@@ -22,6 +22,11 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Added
 
+- Menambahkan dukungan **Pajak Dinamis (PPN Masukan & PPN Keluaran)** yang dapat dikonfigurasi per tahun/periode dan masuk ke Neraca:
+  - Menambahkan modul CRUD **Tarif Pajak** (`/api/v1/taxes`) di grup menu **Keuangan** dengan field `tax_type`, `rate`, `effective_from`, `effective_to`, `is_default`, dan `is_active`.
+  - Menambahkan pilihan `tax_id` (opsional, default otomatis mengikuti tanggal order) serta ringkasan real-time **Subtotal + Pajak + Estimasi Total** pada form **Purchase Order** dan **Sales Order** (`FormModal.jsx`, `src/utils/form.js`).
+  - Menambahkan kolom `subtotal` dan `tax_amount` pada daftar PO/SO dan detail pajak pada cetak PDF (`PrintDocument.jsx`).
+  - Menambahkan unit test perhitungan pajak di `tests/tax.test.js`.
 - Menambahkan dukungan **Gudang (Warehouses)** untuk stok, penerimaan barang, penyesuaian stok, dan penjualan:
   - Menambahkan modul CRUD master **Gudang** (`/api/v1/warehouses`) di grup menu **Inventori** dengan permission `inventory:*` dan ikon khusus di sidebar.
   - Menambahkan field wajib **Gudang** (`warehouse_id`) pada form **Goods Receipt** (gudang tujuan), **Sales Order** (gudang asal), dan **Penyesuaian Stok**.
