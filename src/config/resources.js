@@ -99,7 +99,7 @@ export const resources = {
       },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
-        name: 'items', label: 'Item', type: 'lines',
+        name: 'items', label: 'Item', type: 'lines', lockOnEdit: true,
         fields: [
           {
             name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true,
@@ -201,7 +201,7 @@ export const resources = {
       },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
-        name: 'items', label: 'Item', type: 'lines',
+        name: 'items', label: 'Item', type: 'lines', lockOnEdit: true,
         fields: [
           {
             name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products',

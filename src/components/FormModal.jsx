@@ -117,7 +117,7 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
     }
 
     return (
-      <FormControl fullWidth size="small" required={f.required} disabled={!!f.refBy && !ref}>
+      <FormControl fullWidth size="small" required={f.required} disabled={!!f.readOnly || !!f.disabled || (!!f.refBy && !ref)}>
         <InputLabel shrink>{f.label}{loading ? ' ...' : ''}</InputLabel>
         <Select
           displayEmpty
@@ -174,10 +174,11 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
       fullWidth
       size="small"
       type={f.type || 'text'}
-      label={`${f.label}${f.readOnly ? ' (otomatis)' : ''}`}
+      label={`${f.label}${f.readOnly && !f.locked ? ' (otomatis)' : ''}`}
       required={f.required}
+      disabled={!!f.disabled}
       value={value ?? ''}
-      onChange={f.readOnly ? undefined : e => onChange(e.target.value)}
+      onChange={f.readOnly || f.disabled ? undefined : e => onChange(e.target.value)}
       InputLabelProps={{ shrink: true }}
       inputProps={{
         step: f.type === 'number' ? 'any' : undefined,
@@ -193,13 +194,33 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
 export default function FormModal({ r, row, onClose, onSaved }) {
   const isEdit = !!row;
   const fields = r.fields.filter(f => !f.only || f.only === (isEdit ? 'edit' : 'create'));
+  const [detailRow, setDetailRow] = useState(row);
   const [v, setV] = useState(() => initialValues(fields, row));
   const [opts, setOpts] = useState({});
   const [saving, setSaving] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [filling, setFilling] = useState('');
   const [lineLoading, setLineLoading] = useState({});
   const [err, setErr] = useState('');
   const fillReq = useRef(0);
+
+  // Bila dibuka dari halaman list, row belum memuat lines (mis. items PO/SO) -> ambil detailnya dulu
+  useEffect(() => {
+    const lineField = fields.find(f => f.type === 'lines');
+    if (!isEdit || !r.detail || !row?.id || !lineField || Array.isArray(row[lineField.name])) return;
+    let cancelled = false;
+    setLoadingDetail(true);
+    api.get(`${r.path}/${row.id}`)
+      .then(({ data }) => {
+        if (cancelled || !data?.data) return;
+        setDetailRow(data.data);
+        setV(initialValues(fields, data.data));
+      })
+      .catch(e => { if (!cancelled) setErr(errMsg(e)); })
+      .finally(() => { if (!cancelled) setLoadingDetail(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const loadStock = async resourceKey => {
@@ -358,8 +379,8 @@ export default function FormModal({ r, row, onClose, onSaved }) {
         ? payload[quantityField.stockWarehouseField]
         : null;
       const itemsUnchanged = isEdit &&
-        (!quantityField.stockWarehouseField || String(warehouseId ?? '') === String(row?.warehouse_id ?? '')) &&
-        areOrderItemsUnchanged(row?.items, payload[stockLines.name], quantityField.availableFor, quantityField.name);
+        (!quantityField.stockWarehouseField || String(warehouseId ?? '') === String(detailRow?.warehouse_id ?? '')) &&
+        areOrderItemsUnchanged(detailRow?.items, payload[stockLines.name], quantityField.availableFor, quantityField.name);
 
       if (!itemsUnchanged) {
         if (quantityField.stockWarehouseField && !hasWarehouseFilter(warehouseId)) {
@@ -376,7 +397,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
         }
         const effectiveStock = getEffectiveInventoryForOrder(
           opts[quantityField.stockFrom] || [],
-          row,
+          detailRow,
           warehouseId,
           quantityField.availableFor,
           quantityField.name,
@@ -455,11 +476,21 @@ export default function FormModal({ r, row, onClose, onSaved }) {
             ))}
           </Box>
 
-          {fields.filter(f => f.type === 'lines').map(f => (
+          {fields.filter(f => f.type === 'lines').map(f => {
+            const lockedLines = Boolean(isEdit && f.lockOnEdit);
+            return (
             <Paper key={f.name} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
               <Stack spacing={1.5}>
                 <Box>
-                  <Typography variant="subtitle1">{f.label}</Typography>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Typography variant="subtitle1">{f.label}</Typography>
+                    {loadingDetail && <CircularProgress size={14} />}
+                  </Stack>
+                  {lockedLines && (
+                    <Typography variant="caption" color="text.secondary">
+                      Produk sudah mengikat dan tidak dapat diganti saat edit; kuantiti dan harga tetap dapat disesuaikan.
+                    </Typography>
+                  )}
                   {f.helpText && (
                     <Typography variant="caption" color="text.secondary">
                       {f.helpText}
@@ -522,7 +553,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                               const effectiveStock = sf.stockFrom
                                 ? getEffectiveInventoryForOrder(
                                   opts[sf.stockFrom] || [],
-                                  row,
+                                  detailRow,
                                   warehouseId,
                                   sf.availableFor || 'product_id',
                                   sf.name,
@@ -531,8 +562,8 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                               const itemsUnchanged = Boolean(
                                 isEdit &&
                                 sf.availableFor &&
-                                (!sf.stockWarehouseField || String(warehouseId ?? '') === String(row?.warehouse_id ?? '')) &&
-                                areOrderItemsUnchanged(row?.items, v[f.name], sf.availableFor, sf.name),
+                                (!sf.stockWarehouseField || String(warehouseId ?? '') === String(detailRow?.warehouse_id ?? '')) &&
+                                areOrderItemsUnchanged(detailRow?.items, v[f.name], sf.availableFor, sf.name),
                               );
                               const available = sf.availableFor && !waitingWarehouse
                                 ? getAvailableQuantity(
@@ -544,12 +575,15 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                                   warehouseId,
                                 )
                                 : null;
+                              const lockField = Boolean(lockedLines && (sf.lockOnEdit || sf.name === 'product_id'));
                               return (
                                 <Box key={sf.name}>
                                   <FieldInput
                                     f={{
                                       ...sf,
-                                      readOnly: !!sf.readOnly,
+                                      readOnly: !!sf.readOnly || lockField,
+                                      disabled: lockField,
+                                      locked: lockField,
                                       max: itemsUnchanged ? undefined : (available ?? undefined),
                                     }}
                                     value={ln[sf.name]}
@@ -574,7 +608,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                             })}
                         </Box>
 
-                        {!isOpeningBalance && (
+                        {!isOpeningBalance && !lockedLines && (
                           <Tooltip title={`Hapus baris ${i + 1}`}>
                             <IconButton
                               size="small"
@@ -600,20 +634,23 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                   );
                 })()}
 
-                <Box>
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    size="small"
-                    startIcon={<PlusOutlined />}
-                    onClick={() => addLine(f)}
-                  >
-                    Tambah baris
-                  </Button>
-                </Box>
+                {!lockedLines && (
+                  <Box>
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="small"
+                      startIcon={<PlusOutlined />}
+                      onClick={() => addLine(f)}
+                    >
+                      Tambah baris
+                    </Button>
+                  </Box>
+                )}
               </Stack>
             </Paper>
-          ))}
+            );
+          })}
 
           {err && <Alert severity="error">{err}</Alert>}
 
