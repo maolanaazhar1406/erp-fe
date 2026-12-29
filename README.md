@@ -309,11 +309,12 @@ Browser memanggil API langsung dari komputer Anda, bukan dari dalam container. K
 | Customers | `/api/v1/customers` (CRUD) |
 | Suppliers | `/api/v1/suppliers` (CRUD) |
 | Purchase order | `/api/v1/purchase-orders` (list, detail, create, update, `PATCH /{id}/status`) |
-| Goods receipt | `/api/v1/goods-receipts` (list, detail, create) |
-| Saldo stok | `GET /api/v1/inventory` |
-| Pergerakan stok | `GET /api/v1/inventory/movements` |
-| Penyesuaian stok | `POST /api/v1/inventory/adjustments` |
-| Sales order | `/api/v1/sales-orders` (list, detail, create, update, `PATCH /{id}/status`) |
+| Goods receipt | `/api/v1/goods-receipts` (list, detail, create; mendukung filter `warehouse_id`) |
+| Gudang | `/api/v1/warehouses` (CRUD) |
+| Saldo stok | `GET /api/v1/inventory` (mendukung filter `warehouse_id`) |
+| Pergerakan stok | `GET /api/v1/inventory/movements` (mendukung filter `warehouse_id`) |
+| Penyesuaian stok | `POST /api/v1/inventory/adjustments` (memerlukan `warehouse_id`) |
+| Sales order | `/api/v1/sales-orders` (list, detail, create, update, `PATCH /{id}/status`; mendukung filter `warehouse_id`) |
 | Chart of accounts | `/api/v1/accounts` (list, detail, create, update) |
 | Jurnal umum | `/api/v1/journal-entries` (list, detail, create) |
 | Pembayaran | `/api/v1/payments` (list, detail, create) |
@@ -334,7 +335,7 @@ Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil
 | `customers:read/create/update/delete` | Pelanggan |
 | `suppliers:read/create/update/delete` | Supplier |
 | `purchases:read/create/update` | Purchase order, goods receipt |
-| `inventory:read/create` | Stok dan penyesuaian stok |
+| `inventory:read/create/update/delete` | Gudang, stok, pergerakan stok, dan penyesuaian stok |
 | `sales:read/create/update` | Sales order |
 | `finance:read/create/update` | COA, jurnal, pembayaran, AP/AR |
 | `reports:read` | Laporan |

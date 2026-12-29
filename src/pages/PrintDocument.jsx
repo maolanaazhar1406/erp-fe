@@ -19,7 +19,11 @@ const DOCS = {
   },
   'sales-orders': {
     title: 'Sales Order', no: 'so_number', partyLabel: 'Pelanggan', party: 'customer_name',
-    meta: d => [['Tanggal order', formatDate(d.order_date)], ['Status', d.status]],
+    meta: d => [
+      ...(d.warehouse_name ? [['Gudang', d.warehouse_name]] : []),
+      ['Tanggal order', formatDate(d.order_date)],
+      ['Status', d.status],
+    ],
     items: d => d.items || [],
     total: d => d.total_amount,
   },

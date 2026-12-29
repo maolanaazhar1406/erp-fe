@@ -11,6 +11,8 @@ import { resources } from '../config/resources';
 import {
   applyLineFieldChange,
   getAvailableQuantity,
+  getStockForProduct,
+  hasWarehouseFilter,
   validateAvailableQuantities,
 } from '../utils/form';
 
@@ -42,7 +44,7 @@ const toPayload = (f, val) => {
   return val;
 };
 
-function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) {
+function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts, loading = false }) {
   if (f.type === 'permissions') {
     const list = opts.permissions || [];
     const toggle = id => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id]);
@@ -85,17 +87,26 @@ function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) 
     } else if (f.options) {
       list = f.options.map(o => ({ value: o, label: o }));
     } else {
-      list = (opts[f.optionsFrom] || []).map(o => ({
-        value: o.id,
-        label: [
-          typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'],
-          ...(f.stockFrom ? [`tersedia ${Number(
-            opts[f.stockFrom]?.find(stock => String(stock.product_id) === String(o.id))?.available_quantity ??
-            opts[f.stockFrom]?.find(stock => String(stock.product_id) === String(o.id))?.quantity ??
-            0
-          ).toLocaleString('id-ID')}`] : []),
-        ].join(' · '),
-      }));
+      list = (opts[f.optionsFrom] || []).map(o => {
+        const baseLabel = typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'];
+        const extra = [];
+        if (f.stockFrom) {
+          if (f.stockWarehouseField && !hasWarehouseFilter(warehouseId)) {
+            extra.push('pilih gudang dulu');
+          } else {
+            const stock = getStockForProduct(
+              opts[f.stockFrom] || [],
+              o.id,
+              f.stockWarehouseField ? warehouseId : null,
+            );
+            extra.push(`tersedia ${Number(stock?.available_quantity ?? stock?.quantity ?? 0).toLocaleString('id-ID')}`);
+          }
+        }
+        return {
+          value: o.id,
+          label: [baseLabel, ...extra].join(' · '),
+        };
+      });
     }
 
     return (
@@ -148,7 +159,7 @@ function FieldInput({ f, value, parentValue, onChange, opts, loading = false }) 
       InputLabelProps={{ shrink: true }}
       inputProps={{
         step: f.type === 'number' ? 'any' : undefined,
-        min: f.type === 'number' ? 0 : undefined,
+        min: f.type === 'number' && !f.allowNegative ? 0 : undefined,
         max: f.type === 'number' ? f.max : undefined,
         readOnly: !!f.readOnly,
       }}
@@ -321,6 +332,13 @@ export default function FormModal({ r, row, onClose, onSaved }) {
     );
     if (stockLines) {
       const quantityField = stockLines.fields.find(field => field.availableFor);
+      const warehouseId = quantityField.stockWarehouseField
+        ? payload[quantityField.stockWarehouseField]
+        : null;
+      if (quantityField.stockWarehouseField && !hasWarehouseFilter(warehouseId)) {
+        setErr('Pilih gudang terlebih dahulu untuk memeriksa stok tersedia.');
+        return;
+      }
       if (!opts[`${quantityField.stockFrom}:loaded`]) {
         setErr('Sedang memuat stok tersedia. Coba simpan kembali sebentar lagi.');
         return;
@@ -334,6 +352,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
         opts[quantityField.stockFrom] || [],
         quantityField.availableFor,
         quantityField.name,
+        warehouseId,
       );
       if (stockProblem) {
         setErr(stockProblem);
@@ -463,13 +482,16 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                           }}
                         >
                             {f.fields.map(sf => {
-                              const available = sf.availableFor
+                              const warehouseId = sf.stockWarehouseField ? v[sf.stockWarehouseField] : null;
+                              const waitingWarehouse = Boolean(sf.stockWarehouseField && !hasWarehouseFilter(warehouseId));
+                              const available = sf.availableFor && !waitingWarehouse
                                 ? getAvailableQuantity(
                                   v[f.name],
                                   opts[sf.stockFrom] || [],
                                   ln[sf.availableFor],
                                   i,
                                   sf.name,
+                                  warehouseId,
                                 )
                                 : null;
                               return (
@@ -477,12 +499,20 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                                   <FieldInput
                                     f={{ ...sf, readOnly: !!sf.readOnly, max: available ?? undefined }}
                                     value={ln[sf.name]}
+                                    warehouseId={warehouseId}
                                     opts={opts}
                                     onChange={val => setLineField(f.name, sf, i, val)}
                                   />
+                                  {sf.availableFor && waitingWarehouse && ln[sf.availableFor] && (
+                                    <FormHelperText>
+                                      Pilih gudang terlebih dahulu untuk melihat stok tersedia.
+                                    </FormHelperText>
+                                  )}
                                   {sf.availableFor && available !== null && (
                                     <FormHelperText>
-                                      Stok tersedia untuk baris ini: {available.toLocaleString('id-ID')}
+                                      {sf.stockWarehouseField
+                                        ? `Stok tersedia di gudang untuk baris ini: ${available.toLocaleString('id-ID')}`
+                                        : `Stok tersedia untuk baris ini: ${available.toLocaleString('id-ID')}`}
                                     </FormHelperText>
                                   )}
                                 </Box>

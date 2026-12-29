@@ -14,8 +14,19 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 - Menyederhanakan `src/index.css` menjadi stylesheet global minimal (preferensi motion, scrollbar, dan gaya cetak A4).
 - Memperbarui `agents.md` dan `README.md` agar mencerminkan arsitektur MUI/Mantis terbaru.
 
+### Fixed
+
+- Memperbaiki form **Penyesuaian Stok** agar mengizinkan input angka negatif (`allowNegative: true` pada `FormModal.jsx`) dan menyelaraskan field alasan penyesuaian ke `notes` sesuai API backend.
+
 ### Added
 
+- Menambahkan dukungan **Gudang (Warehouses)** untuk stok, penerimaan barang, penyesuaian stok, dan penjualan:
+  - Menambahkan modul CRUD master **Gudang** (`/api/v1/warehouses`) di grup menu **Inventori** dengan permission `inventory:*` dan ikon khusus di sidebar.
+  - Menambahkan field wajib **Gudang** (`warehouse_id`) pada form **Goods Receipt** (gudang tujuan), **Sales Order** (gudang asal), dan **Penyesuaian Stok**.
+  - Memperbarui perhitungan dan validasi stok tersedia pada **Sales Order** (`src/utils/form.js` & `FormModal.jsx`) agar terisolasi per gudang yang dipilih.
+  - Menambahkan kolom **Gudang** (`warehouse_name`) pada daftar **Saldo Stok**, **Goods Receipt**, **Sales Order**, serta info gudang pada cetak PDF **Sales Order**.
+  - Menambahkan filter dropdown **Gudang** di toolbar daftar **Saldo Stok**, **Pergerakan Stok**, **Goods Receipt**, dan **Sales Order** (diteruskan sebagai parameter `warehouse_id` ke list dan ekspor).
+  - Menambahkan unit test isolasi stok per gudang di `tests/warehouse-stock.test.js` dan memperbarui dokumentasi endpoint di `README.md`.
 - Menambahkan manajemen sesi otomatis logout di `AuthContext` dengan utilitas `src/utils/session.js`:
   - **Idle timeout** (default 15 menit, dapat dikonfigurasi via `VITE_SESSION_IDLE_MINUTES` pada `.env.example` / `.env`).
   - **Dialog peringatan hitung mundur 60 detik** (`SessionWarningDialog.jsx`) sebelum otomatis logout dengan tombol **Tetap masuk** dan **Keluar sekarang**.

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, CircularProgress, IconButton, InputAdornment, OutlinedInput,
-  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography,
+  Alert, Box, Button, CircularProgress, FormControl, IconButton, InputAdornment,
+  InputLabel, MenuItem, OutlinedInput, Select, Stack, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material';
 import {
   ArrowLeftOutlined, CloseCircleOutlined, DeleteOutlined, EditOutlined, EyeOutlined,
@@ -70,6 +71,8 @@ function List({ k, r }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const qd = useDebounced(q.trim(), 300);
+  const [warehouseId, setWarehouseId] = useState('');
+  const [warehouses, setWarehouses] = useState([]);
   const [refresh, setRefresh] = useState(0);
   const [modal, setModal] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -83,15 +86,25 @@ function List({ k, r }) {
   const canUpdate = Boolean(r.update) && can(permFor(k, 'update'));
   const canRemove = Boolean(r.remove) && can(permFor(k, 'delete'));
   const canStatus = hasStatus && can(permFor(k, 'update'));
+  const showWarehouseFilter = Boolean(r.filterByWarehouse) && can(permFor('warehouses', 'read'));
 
-  useEffect(() => { setPage(1); }, [qd]);
+  useEffect(() => {
+    if (!showWarehouseFilter) return;
+    let cancelled = false;
+    api.get(resources.warehouses.path, { params: { per_page: 100 } })
+      .then(({ data }) => { if (!cancelled) setWarehouses(data.data || []); })
+      .catch(() => { if (!cancelled) setWarehouses([]); });
+    return () => { cancelled = true; };
+  }, [showWarehouseFilter]);
+
+  useEffect(() => { setPage(1); }, [qd, warehouseId]);
 
   useEffect(() => {
     if (r.list === false) return;
     let cancelled = false;
     setLoading(true);
     setErr('');
-    api.get(r.path, { params: { page, per_page: 10, q: qd || undefined } })
+    api.get(r.path, { params: { page, per_page: 10, q: qd || undefined, warehouse_id: warehouseId || undefined } })
       .then(({ data }) => {
         if (cancelled) return;
         setRows(data.data || []);
@@ -104,7 +117,7 @@ function List({ k, r }) {
         setLoaded(true);
       });
     return () => { cancelled = true; };
-  }, [r, page, refresh, qd]);
+  }, [r, page, refresh, qd, warehouseId]);
 
   const remove = async row => {
     const ok = await confirm({
@@ -128,7 +141,7 @@ function List({ k, r }) {
   };
 
   const exportList = async format => {
-    const all = await fetchAll(r.path, { q: qd || undefined });
+    const all = await fetchAll(r.path, { q: qd || undefined, warehouse_id: warehouseId || undefined });
     if (!all.length) throw new Error('Tidak ada data untuk diekspor');
     const cols = r.listColumns || autoColumns(all[0], hasStatus);
     if (format === 'csv') exportCSV(all, cols, r.title);
@@ -287,6 +300,26 @@ function List({ k, r }) {
                 ) : null
               }
             />
+            {showWarehouseFilter && (
+              <FormControl size="small" sx={{ minWidth: { sm: 210 } }}>
+                <InputLabel shrink>Gudang</InputLabel>
+                <Select
+                  displayEmpty
+                  label="Gudang"
+                  value={warehouseId}
+                  onChange={e => setWarehouseId(e.target.value)}
+                >
+                  <MenuItem value="">
+                    <Typography variant="body2" color="text.secondary">Semua gudang</Typography>
+                  </MenuItem>
+                  {warehouses.map(w => (
+                    <MenuItem key={w.id} value={String(w.id)}>
+                      {w.code ? `${w.code} - ${w.name}` : w.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
             <ExportMenu onExport={exportList} disabled={!meta || rows.length === 0} />
             {qd && meta && (
               <Typography variant="body2" color="text.secondary">

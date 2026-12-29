@@ -110,8 +110,22 @@ export const resources = {
       },
     ],
   },
+  warehouses: {
+    title: 'Gudang', path: '/api/v1/warehouses', detail: true, create: true, update: true, remove: true,
+    fields: [
+      { name: 'code', label: 'Kode gudang', required: true },
+      { name: 'name', label: 'Nama gudang', required: true },
+      { name: 'address', label: 'Alamat', type: 'textarea' },
+      { name: 'description', label: 'Deskripsi', type: 'textarea' },
+    ],
+    listColumns: [
+      { key: 'code', label: 'Kode' },
+      { key: 'name', label: 'Nama Gudang' },
+      { key: 'address', label: 'Alamat' },
+    ],
+  },
   'goods-receipts': {
-    title: 'Goods Receipt', path: '/api/v1/goods-receipts', detail: true, create: true,
+    title: 'Goods Receipt', path: '/api/v1/goods-receipts', detail: true, create: true, filterByWarehouse: true,
     fields: [
       {
         name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number', required: true,
@@ -126,6 +140,10 @@ export const resources = {
           })),
         },
       },
+      {
+        name: 'warehouse_id', label: 'Gudang tujuan', type: 'select', optionsFrom: 'warehouses', required: true,
+        optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+      },
       { name: 'receipt_date', label: 'Tanggal terima', type: 'date', required: true },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
@@ -138,27 +156,49 @@ export const resources = {
       },
     ],
   },
-  inventory: { title: 'Saldo Stok', path: '/api/v1/inventory' },
-  'stock-movements': { title: 'Pergerakan Stok', path: '/api/v1/inventory/movements' },
+  inventory: {
+    title: 'Saldo Stok', path: '/api/v1/inventory', filterByWarehouse: true,
+    listColumns: [
+      { key: 'product_name', label: 'Produk' },
+      { key: 'warehouse_name', label: 'Gudang' },
+      { key: 'quantity', label: 'Stok' },
+      { key: 'available_quantity', label: 'Tersedia' },
+    ],
+  },
+  'stock-movements': { title: 'Pergerakan Stok', path: '/api/v1/inventory/movements', filterByWarehouse: true },
   'stock-adjustments': {
     title: 'Penyesuaian Stok', path: '/api/v1/inventory/adjustments', list: false, create: true,
     fields: [
+      {
+        name: 'warehouse_id', label: 'Gudang', type: 'select', optionsFrom: 'warehouses', required: true,
+        optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+      },
       { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
-      { name: 'quantity', label: 'Qty (negatif = kurang)', type: 'number', required: true },
-      { name: 'reason', label: 'Alasan', required: true },
+      { name: 'quantity', label: 'Qty (negatif = kurang)', type: 'number', allowNegative: true, required: true },
+      { name: 'notes', label: 'Alasan / Catatan', required: true },
     ],
   },
   'sales-orders': {
-    title: 'Sales Order', path: '/api/v1/sales-orders', detail: true, create: true, update: true, statuses: SO_STATUS,
+    title: 'Sales Order', path: '/api/v1/sales-orders', detail: true, create: true, update: true, statuses: SO_STATUS, filterByWarehouse: true,
     fields: [
       { name: 'customer_id', label: 'Pelanggan', type: 'select', optionsFrom: 'customers', required: true },
+      {
+        name: 'warehouse_id', label: 'Gudang asal', type: 'select', optionsFrom: 'warehouses', required: true,
+        optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+      },
       { name: 'order_date', label: 'Tanggal order', type: 'date', required: true },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
         name: 'items', label: 'Item', type: 'lines',
         fields: [
-          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', stockFrom: 'inventory', required: true },
-          { name: 'quantity', label: 'Qty', type: 'number', required: true, availableFor: 'product_id', stockFrom: 'inventory' },
+          {
+            name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products',
+            stockFrom: 'inventory', stockWarehouseField: 'warehouse_id', required: true,
+          },
+          {
+            name: 'quantity', label: 'Qty', type: 'number', required: true,
+            availableFor: 'product_id', stockFrom: 'inventory', stockWarehouseField: 'warehouse_id',
+          },
           { name: 'unit_price', label: 'Harga satuan', type: 'number', required: true },
         ],
       },
@@ -282,7 +322,7 @@ export const menu = [
   { group: 'Pengguna', items: ['users', 'roles'] },
   { group: 'Master Data', items: ['products', 'product-categories', 'units', 'customers', 'suppliers'] },
   { group: 'Pengadaan', items: ['purchase-orders', 'goods-receipts'] },
-  { group: 'Inventori', items: ['inventory', 'stock-movements', 'stock-adjustments'] },
+  { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments'] },
   { group: 'Penjualan', items: ['sales-orders'] },
   { group: 'Keuangan', items: ['accounts', 'journal-entries', 'opening-balance', 'payments', 'accounts-payable', 'accounts-receivable'] },
 ];
@@ -313,6 +353,7 @@ Object.assign(resources['sales-orders'], {
   listColumns: [
     { key: 'so_number', label: 'No. SO' },
     { key: 'customer_name', label: 'Pelanggan' },
+    { key: 'warehouse_name', label: 'Gudang' },
     { key: 'order_date', label: 'Tanggal Order' },
     { key: 'total_amount', label: 'Total' },
     { key: 'notes', label: 'Catatan' },
@@ -323,6 +364,7 @@ Object.assign(resources['goods-receipts'], {
   listColumns: [
     { key: 'gr_number', label: 'No. GR' },
     { key: 'po_number', label: 'No. PO' },
+    { key: 'warehouse_name', label: 'Gudang' },
     { key: 'receipt_date', label: 'Tanggal Terima' },
     { key: 'notes', label: 'Catatan' },
   ],
@@ -368,6 +410,7 @@ export const PERM = {
   suppliers: 'suppliers',
   'purchase-orders': 'purchases',
   'goods-receipts': 'purchases',
+  warehouses: 'inventory',
   inventory: 'inventory',
   'stock-movements': 'inventory',
   'stock-adjustments': 'inventory',

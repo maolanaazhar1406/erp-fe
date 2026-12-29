@@ -6,9 +6,31 @@ export function applyLineFieldChange(line, field, value) {
   return next;
 }
 
-export function getAvailableQuantity(lines, inventory, productId, currentIndex, quantityField = 'quantity') {
+export function hasWarehouseFilter(warehouseId) {
+  return warehouseId !== '' && warehouseId !== null && warehouseId !== undefined;
+}
+
+export function filterInventoryByWarehouse(inventory = [], warehouseId = null) {
+  if (!hasWarehouseFilter(warehouseId)) return inventory;
+  return inventory.filter(item => String(item.warehouse_id) === String(warehouseId));
+}
+
+export function getStockForProduct(inventory = [], productId, warehouseId = null) {
   if (productId === '' || productId === null || productId === undefined) return null;
-  const stock = inventory.find(item => String(item.product_id) === String(productId));
+  const scoped = filterInventoryByWarehouse(inventory, warehouseId);
+  return scoped.find(item => String(item.product_id) === String(productId)) || null;
+}
+
+export function getAvailableQuantity(
+  lines,
+  inventory,
+  productId,
+  currentIndex,
+  quantityField = 'quantity',
+  warehouseId = null,
+) {
+  if (productId === '' || productId === null || productId === undefined) return null;
+  const stock = getStockForProduct(inventory, productId, warehouseId);
   const available = Number(stock?.available_quantity ?? stock?.quantity ?? 0);
   const reservedInOtherLines = lines.reduce((total, line, index) => {
     if (index === currentIndex || String(line.product_id) !== String(productId)) return total;
@@ -17,7 +39,14 @@ export function getAvailableQuantity(lines, inventory, productId, currentIndex, 
   return Math.max(0, available - reservedInOtherLines);
 }
 
-export function validateAvailableQuantities(lines, inventory, productField = 'product_id', quantityField = 'quantity') {
+export function validateAvailableQuantities(
+  lines,
+  inventory,
+  productField = 'product_id',
+  quantityField = 'quantity',
+  warehouseId = null,
+) {
+  const scoped = filterInventoryByWarehouse(inventory, warehouseId);
   const requested = new Map();
   for (const line of lines) {
     const productId = line[productField];
@@ -30,11 +59,13 @@ export function validateAvailableQuantities(lines, inventory, productField = 'pr
   }
 
   for (const [productId, quantity] of requested) {
-    const stock = inventory.find(item => String(item.product_id) === productId);
+    const stock = scoped.find(item => String(item.product_id) === productId);
     const available = Number(stock?.available_quantity ?? stock?.quantity ?? 0);
     if (quantity > available) {
-      const name = stock?.product_name || `produk ${productId}`;
-      return `Stok ${name} tidak cukup. Tersedia ${available.toLocaleString('id-ID')}, diminta ${quantity.toLocaleString('id-ID')}.`;
+      const anyStock = stock || inventory.find(item => String(item.product_id) === productId);
+      const name = anyStock?.product_name || `produk ${productId}`;
+      const suffix = hasWarehouseFilter(warehouseId) ? ' di gudang yang dipilih' : '';
+      return `Stok ${name}${suffix} tidak cukup. Tersedia ${available.toLocaleString('id-ID')}, diminta ${quantity.toLocaleString('id-ID')}.`;
     }
   }
   return null;
