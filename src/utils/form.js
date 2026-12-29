@@ -171,3 +171,10 @@ export function areOrderItemsUnchanged(
   }
   return true;
 }
+
+export function filterSelectOptions(options = [], field = {}) {
+  if (typeof field.optionFilter === 'function') {
+    return options.filter(field.optionFilter);
+  }
+  return options;
+}

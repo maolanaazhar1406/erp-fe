@@ -133,7 +133,9 @@ export const resources = {
     title: 'Goods Receipt', path: '/api/v1/goods-receipts', detail: true, create: true, filterByWarehouse: true,
     fields: [
       {
-        name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number', required: true,
+        name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number',
+        optionFilter: o => o.status === 'confirmed',
+        required: true,
         // Saat PO dipilih, ambil detailnya dan isi otomatis baris "items"
         onSelect: {
           path: '/api/v1/purchase-orders',

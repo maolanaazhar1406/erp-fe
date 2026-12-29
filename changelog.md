@@ -18,6 +18,7 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Fixed
 
+- Menyaring dropdown **Purchase Order** pada form **Goods Receipt** (`src/config/resources.js`, `FormModal.jsx`, `src/utils/form.js`) agar hanya menampilkan PO berstatus `confirmed` dan menyembunyikan PO yang sudah diterima (`received`), masih `draft`, atau `cancelled`.
 - Memperbaiki validasi stok saat mengedit **Sales Order** (misalnya saat menambahkan/mengubah pajak): `FormModal` dan `src/utils/form.js` kini mengembalikan porsi stok yang direservasi oleh order yang sedang diedit (`getEffectiveInventoryForOrder`) serta tidak memblokir input kuantitas bila item & gudang tidak berubah (`areOrderItemsUnchanged`). Tombol **Edit** untuk order berstatus non-`draft` juga disembunyikan di `ResourcePage.jsx` sesuai aturan workflow backend.
 - Memperbaiki form **Penyesuaian Stok** agar mengizinkan input angka negatif (`allowNegative: true` pada `FormModal.jsx`) dan menyelaraskan field alasan penyesuaian ke `notes` sesuai API backend.
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   areOrderItemsUnchanged,
   calculateOrderTotals,
+  filterSelectOptions,
   findEffectiveTaxRate,
   getAvailableQuantity,
   getEffectiveInventoryForOrder,
@@ -87,4 +88,16 @@ test('getEffectiveInventoryForOrder restores self-reserved stock when editing dr
   assert.equal(getAvailableQuantity(existingDraftSO.items, effective, 7, 0, 'quantity', 1), 10);
   assert.equal(areOrderItemsUnchanged(existingDraftSO.items, [{ product_id: 7, quantity: 10 }]), true);
   assert.equal(areOrderItemsUnchanged(existingDraftSO.items, [{ product_id: 7, quantity: 11 }]), false);
+});
+
+test('filterSelectOptions hides non-confirmed purchase orders from goods receipt dropdown', () => {
+  const orders = [
+    { id: 1, po_number: 'PO-20261228-0001', status: 'received' },
+    { id: 2, po_number: 'PO-20261229-0002', status: 'confirmed' },
+    { id: 3, po_number: 'PO-20261229-0003', status: 'draft' },
+    { id: 4, po_number: 'PO-20261229-0004', status: 'cancelled' },
+  ];
+
+  const filtered = filterSelectOptions(orders, { optionFilter: o => o.status === 'confirmed' });
+  assert.deepEqual(filtered.map(o => o.po_number), ['PO-20261229-0002']);
 });

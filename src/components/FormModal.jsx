@@ -12,6 +12,7 @@ import {
   applyLineFieldChange,
   areOrderItemsUnchanged,
   calculateOrderTotals,
+  filterSelectOptions,
   findEffectiveTaxRate,
   getAvailableQuantity,
   getEffectiveInventoryForOrder,
@@ -93,7 +94,7 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
     } else if (f.options) {
       list = f.options.map(o => ({ value: o, label: o }));
     } else {
-      list = (opts[f.optionsFrom] || []).map(o => {
+      list = filterSelectOptions(opts[f.optionsFrom] || [], f).map(o => {
         const baseLabel = typeof f.optionLabel === 'function' ? f.optionLabel(o) : o[f.optionLabel || 'name'];
         const extra = [];
         if (f.stockFrom) {
