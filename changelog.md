@@ -16,6 +16,14 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ### Added
 
+- Menambahkan manajemen sesi otomatis logout di `AuthContext` dengan utilitas `src/utils/session.js`:
+  - **Idle timeout** (default 15 menit, dapat dikonfigurasi via `VITE_SESSION_IDLE_MINUTES` pada `.env.example` / `.env`).
+  - **Dialog peringatan hitung mundur 60 detik** (`SessionWarningDialog.jsx`) sebelum otomatis logout dengan tombol **Tetap masuk** dan **Keluar sekarang**.
+  - **Pemantauan masa berlaku JWT (`exp`)**: memperpanjang access token secara senyap saat pengguna aktif dan otomatis logout saat token kedaluwarsa atau gagal di-refresh.
+  - **Sinkronisasi antar tab**: aktivitas memperpanjang sesi di tab lain dan logout (manual atau otomatis) langsung mengeluarkan seluruh tab yang terbuka (hanya menyimpan timestamp di `localStorage`, access token tetap di memori).
+  - Menampilkan batas auto-logout tidak aktif di halaman `Profile`.
+- Menambahkan unit test untuk utilitas sesi di `tests/session.test.js`.
+- Memperbarui `README.md` bagian konfigurasi dengan variabel `VITE_SESSION_IDLE_MINUTES`.
 - Menambahkan `agents.md` berisi ringkasan arsitektur, perintah kerja, aturan perubahan, dan kewajiban memperbarui changelog.
 - Menambahkan unit test untuk utilitas format tanggal menggunakan `node:test`, tanpa dependency tambahan.
 - Menambahkan perintah `npm test` dan dokumentasi cara menjalankan test.

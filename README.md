@@ -262,6 +262,7 @@ Konfigurasi ini cocok untuk pengujian internal atau server kecil. Untuk pengguna
 | Variabel | Default | Dibaca saat | Keterangan |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | `http://localhost:8080` | Build | Alamat dasar backend API |
+| `VITE_SESSION_IDLE_MINUTES` | `15` | Build | Batas tidak aktif (menit) sebelum sesi otomatis logout |
 
 Variabel dengan prefix `VITE_` harus diisi sebelum build. Mengubahnya setelah container berjalan tidak berpengaruh.
 

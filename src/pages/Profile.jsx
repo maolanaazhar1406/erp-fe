@@ -35,7 +35,7 @@ function groupPermissions(perms) {
 
 export default function Profile() {
   const theme = useTheme();
-  const { user } = useAuth();
+  const { user, idleTimeoutMinutes } = useAuth();
   const perms = user?.permissions || [];
   const groups = groupPermissions(perms);
   const expires = user?.exp ? new Date(user.exp * 1000) : null;
@@ -77,6 +77,11 @@ export default function Profile() {
                   <Typography variant="caption" color="text.secondary">
                     Sesi berakhir {formatDate(expires.toISOString())}
                     {hoursLeft !== null && ` • ±${hoursLeft} jam lagi`}
+                  </Typography>
+                )}
+                {idleTimeoutMinutes > 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    • Auto-logout jika tidak aktif {idleTimeoutMinutes} menit
                   </Typography>
                 )}
               </Stack>
