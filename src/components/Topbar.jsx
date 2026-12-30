@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar, Box, Breadcrumbs, Divider, IconButton, InputAdornment, List, ListItemButton,
-  ListItemIcon, ListItemText, OutlinedInput, Paper, Popper, Stack, Toolbar, Tooltip, Typography,
+  ListItemIcon, ListItemText, Menu, MenuItem, OutlinedInput, Paper, Stack, Toolbar, Tooltip, Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
@@ -45,6 +45,7 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
   const [q, setQ] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const [userAnchor, setUserAnchor] = useState(null);
   const searchWrapRef = useRef(null);
   const userRef = useRef(null);
   const inputRef = useRef(null);
@@ -60,7 +61,6 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
   useEffect(() => {
     const onDown = e => {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) setSearchOpen(false);
-      if (userRef.current && !userRef.current.contains(e.target)) setUserOpen(false);
     };
     const onKey = e => {
       if (e.key === 'Escape') {
@@ -237,7 +237,7 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
             <Box
               component="button"
               type="button"
-              onClick={() => setUserOpen(o => !o)}
+              onClick={(e) => { setUserAnchor(e.currentTarget); setUserOpen(o => !o); }}
               aria-expanded={userOpen}
               sx={{
                 display: 'flex',
@@ -268,48 +268,44 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
               <DownOutlined style={{ fontSize: 11, opacity: 0.7 }} />
             </Box>
 
-            <Popper
+            <Menu
+              anchorEl={userAnchor}
               open={userOpen}
-              anchorEl={userRef.current}
-              placement="bottom-end"
-              sx={{ zIndex: theme.zIndex.modal, pt: 1 }}
-            >
-              <Paper
-                sx={{
+              onClose={() => setUserOpen(false)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+              PaperProps={{
+                sx: {
+                  mt: 1,
                   width: 240,
                   border: '1px solid',
                   borderColor: 'divider',
                   boxShadow: theme.customShadows.z2,
-                  overflow: 'hidden',
-                }}
-              >
-                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2 }}>
-                  <Avatar name={user?.username} size={40} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="subtitle1" noWrap>{user?.username}</Typography>
-                    <Typography variant="caption" color="text.secondary" noWrap>{user?.role}</Typography>
-                  </Box>
-                </Stack>
-                <Divider />
-                <List dense sx={{ p: 0.75 }}>
-                  <ListItemButton component={Link} to="/profile" onClick={() => setUserOpen(false)}>
-                    <ListItemIcon><UserOutlined /></ListItemIcon>
-                    <ListItemText primary="Profil saya" />
-                  </ListItemButton>
-                  <ListItemButton component={Link} to="/settings" onClick={() => setUserOpen(false)}>
-                    <ListItemIcon><SettingOutlined /></ListItemIcon>
-                    <ListItemText primary="Pengaturan" />
-                  </ListItemButton>
-                </List>
-                <Divider />
-                <List dense sx={{ p: 0.75 }}>
-                  <ListItemButton onClick={onLogout} sx={{ color: 'error.main' }}>
-                    <ListItemIcon sx={{ color: 'error.main' }}><LogoutOutlined /></ListItemIcon>
-                    <ListItemText primary="Keluar" />
-                  </ListItemButton>
-                </List>
-              </Paper>
-            </Popper>
+                },
+              }}
+            >
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 2, py: 1.5 }}>
+                <Avatar name={user?.username} size={40} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle1" noWrap>{user?.username}</Typography>
+                  <Typography variant="caption" color="text.secondary" noWrap>{user?.role}</Typography>
+                </Box>
+              </Stack>
+              <Divider />
+              <MenuItem component={Link} to="/profile" onClick={() => setUserOpen(false)}>
+                <ListItemIcon><UserOutlined /></ListItemIcon>
+                <ListItemText primary="Profil saya" />
+              </MenuItem>
+              <MenuItem component={Link} to="/settings" onClick={() => setUserOpen(false)}>
+                <ListItemIcon><SettingOutlined /></ListItemIcon>
+                <ListItemText primary="Pengaturan" />
+              </MenuItem>
+              <Divider />
+              <MenuItem onClick={onLogout} sx={{ color: 'error.main' }}>
+                <ListItemIcon sx={{ color: 'error.main' }}><LogoutOutlined /></ListItemIcon>
+                <ListItemText primary="Keluar" />
+              </MenuItem>
+            </Menu>
           </Box>
         </Stack>
       </Toolbar>
