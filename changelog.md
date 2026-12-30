@@ -4,6 +4,31 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ## [Unreleased]
 
+### 2026-12-30 — Kelengkapan CRUD transaksi, approval retur, dan cetak dokumen
+
+#### Added
+
+- Menambahkan helper approval `src/utils/approval.js` (label status berbahasa Indonesia, status terminal, dialog konfirmasi approve/reject retur) yang dipakai `StatusControl.jsx` dan `ResourcePage.jsx`.
+- Menambahkan dukungan cetak PDF untuk dokumen **Goods Receipt**, **Retur Pembelian**, **Retur Penjualan**, **Jurnal Umum**, **Saldo Awal**, dan **Pengembalian Dana Retur** di `PrintDocument.jsx`, termasuk tabel baris jurnal (akun, debit, kredit) dan total debit.
+- Menambahkan unit test `tests/resource-permissions.test.js` untuk flag CRUD/printable, gating status edit/hapus, permission approval retur, field terkunci saat edit, dan helper approval.
+
+#### Changed
+
+- `src/config/resources.js`: mengaktifkan `update`/`remove`/`printable` pada resource transaksi, menambahkan `editableStatuses`/`deletableStatuses`, `canEditRow`/`canDeleteRow`, `lockOnEdit` pada field identitas dokumen/pembayaran/refund, `editLabel` agar label referensi tetap tampil saat terkunci, serta helper `STATUS_ACTION`, `statusPermFor`, `canEditResourceRow`, dan `canDeleteResourceRow`.
+- `ResourcePage.jsx`: tombol edit/hapus/status memakai helper gating status dan permission (`purchases:approve`/`sales:approve` untuk retur, permission delete baru), tombol cetak mengikuti flag `printable`, halaman detail kini memiliki tombol **Hapus** dengan navigasi kembali ke daftar setelah berhasil.
+- `FormModal.jsx`: `lockOnEdit` kini berlaku untuk field non-baris (select/text/number/checkbox/textarea) dan baris item; hint `lockOnEditHint` dapat disesuaikan per resource (Goods Receipt mengunci item & gudang, retur hanya mengunci produk).
+- `StatusControl.jsx`: status non-final memakai dialog konfirmasi dan label yang sesuai, sedangkan status final (`approved`, `rejected`, `received`, `delivered`, `cancelled`) dinonaktifkan.
+- Tampilan status read-only pada daftar/detail memakai label status yang ramah pengguna; `rowLabel` mendukung nomor retur, refund, jurnal, dan saldo awal.
+
+#### Fixed
+
+- Memperbaiki tampilan opsi referensi pada form edit ketika data referensi sudah tidak muncul di dropdown (PO/SO/retur/pembayaran) dengan fallback `editLabel`.
+- Memastikan form edit **Pembayaran** dan **Pengembalian Dana Retur** mengunci field identitas yang tidak boleh diubah backend, sementara field metadata/tanggal/metode/catatan tetap dapat disesuaikan.
+
+#### Validation
+
+- `npm test` (46 test) dan `npm run build` lulus.
+
 ### Added
 
 - Menambahkan tombol **Kembali ke landing page** pada halaman login untuk memudahkan navigasi kembali ke `/`.

@@ -3,6 +3,7 @@ import { CircularProgress, MenuItem, Select, Stack } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { api, notifyError } from '../api/client';
 import { useConfirm, useToast } from '../context/FeedbackContext';
+import { isTerminalStatus, statusChangeDialog, statusLabel } from '../utils/approval';
 
 const STATUS_STYLE = {
   draft: '#8c8c8c',
@@ -16,8 +17,6 @@ const STATUS_STYLE = {
   cancelled: '#ff4d4f',
 };
 
-const TERMINAL_STATUSES = new Set(['approved', 'rejected', 'received', 'delivered', 'cancelled']);
-
 export default function StatusControl({ basePath, id, current, options, title, compact = false, onChanged }) {
   const [saving, setSaving] = useState(false);
   const confirm = useConfirm();
@@ -27,17 +26,13 @@ export default function StatusControl({ basePath, id, current, options, title, c
 
   const change = async next => {
     if (next === current) return;
-    const ok = await confirm({
-      title: 'Ubah status?',
-      message: `${title || 'Dokumen'}: "${current}" → "${next}".`,
-      confirmText: 'Ubah status',
-    });
+    const ok = await confirm(statusChangeDialog(current, next, title));
     if (!ok) return;
 
     setSaving(true);
     try {
       await api.patch(`${basePath}/${id}/status`, { status: next });
-      toast.success(`Status diubah menjadi ${next}`);
+      toast.success(`Status diubah menjadi ${statusLabel(next)}`);
       onChanged?.(next);
     } catch (e) {
       notifyError(toast, e, 'Gagal mengubah status');
@@ -51,7 +46,7 @@ export default function StatusControl({ basePath, id, current, options, title, c
       <Select
         size="small"
         value={current ?? ''}
-        disabled={saving || TERMINAL_STATUSES.has(current)}
+        disabled={saving || isTerminalStatus(current)}
         onChange={e => change(e.target.value)}
         sx={{
           minWidth: compact ? 112 : 132,
@@ -70,8 +65,8 @@ export default function StatusControl({ basePath, id, current, options, title, c
         }}
       >
         {list.map(s => (
-          <MenuItem key={s} value={s} disabled={!options.includes(s)} sx={{ textTransform: 'capitalize' }}>
-            {s}
+          <MenuItem key={s} value={s} disabled={!options.includes(s)}>
+            {statusLabel(s)}
           </MenuItem>
         ))}
       </Select>

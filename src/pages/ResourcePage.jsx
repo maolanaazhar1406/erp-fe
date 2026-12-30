@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert, Box, Button, CircularProgress, FormControl, IconButton, InputAdornment,
   InputLabel, MenuItem, OutlinedInput, Select, Stack, Table, TableBody, TableCell,
@@ -10,11 +10,14 @@ import {
   InboxOutlined, LeftOutlined, PlusOutlined, PrinterOutlined, RightOutlined, SearchOutlined,
 } from '@ant-design/icons';
 import { api, errMsg, notifyError } from '../api/client';
-import { resources, permFor } from '../config/resources';
+import {
+  resources, permFor, statusPermFor, canEditResourceRow, canDeleteResourceRow,
+} from '../config/resources';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm, useToast } from '../context/FeedbackContext';
 import { fmt, label } from '../components/DataView';
 import { isHiddenField } from '../utils/display';
+import { statusLabel } from '../utils/approval';
 import DetailView, { colorFor } from '../components/DetailView';
 import FormModal from '../components/FormModal';
 import StatusControl from '../components/StatusControl';
@@ -28,6 +31,7 @@ const visibleFields = (data, hide = []) =>
   hide.length ? Object.fromEntries(Object.entries(data).filter(([k]) => !hide.includes(k))) : data;
 
 const PRINTABLE = ['purchase-orders', 'sales-orders', 'payments'];
+const isPrintable = (r, k) => Boolean(r?.printable) || PRINTABLE.includes(k);
 
 function autoColumns(row, hasStatus) {
   return Object.keys(row)
@@ -39,7 +43,8 @@ function autoColumns(row, hasStatus) {
 }
 
 const rowLabel = row =>
-  row.po_number || row.so_number || row.gr_number || row.payment_number || row.code || row.name || 'Data ini';
+  row.po_number || row.so_number || row.gr_number || row.pr_number || row.sr_number ||
+  row.payment_number || row.refund_number || row.entry_number || row.code || row.name || 'Data ini';
 
 function useDebounced(value, delay = 300) {
   const [v, setV] = useState(value);
@@ -85,7 +90,7 @@ function List({ k, r }) {
   const canCreate = Boolean(r.create) && can(permFor(k, 'create'));
   const canUpdate = Boolean(r.update) && can(permFor(k, 'update'));
   const canRemove = Boolean(r.remove) && can(permFor(k, 'delete'));
-  const canStatus = hasStatus && can(permFor(k, 'update'));
+  const canStatus = hasStatus && can(statusPermFor(k));
   const showWarehouseFilter = Boolean(r.filterByWarehouse) && can(permFor('warehouses', 'read'));
 
   useEffect(() => {
@@ -208,7 +213,7 @@ function List({ k, r }) {
                         onChanged={() => setRefresh(x => x + 1)}
                       />
                     ) : (
-                      <Typography variant="body2" color="text.secondary">{row.status}</Typography>
+                      <Typography variant="body2" color="text.secondary">{statusLabel(row.status)}</Typography>
                     )}
                   </TableCell>
                 )}
@@ -221,21 +226,21 @@ function List({ k, r }) {
                         </IconButton>
                       </Tooltip>
                     )}
-                    {PRINTABLE.includes(k) && (
+                    {isPrintable(r, k) && (
                       <Tooltip title="Cetak PDF">
                         <IconButton size="small" onClick={() => window.open(`/print/${k}/${row.id}`, '_blank')}>
                           <PrinterOutlined />
                         </IconButton>
                       </Tooltip>
                     )}
-                    {canUpdate && (!hasStatus || row.status === 'draft') && (
+                    {canUpdate && canEditResourceRow(r, row) && (
                       <Tooltip title="Edit data">
                         <IconButton size="small" color="info" onClick={() => setModal({ row })}>
                           <EditOutlined />
                         </IconButton>
                       </Tooltip>
                     )}
-                    {canRemove && (
+                    {canRemove && canDeleteResourceRow(r, row) && (
                       <Tooltip title="Hapus data">
                         <span>
                           <IconButton
@@ -388,15 +393,39 @@ function List({ k, r }) {
 function Detail({ k, r, id }) {
   const { can } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [err, setErr] = useState('');
 
   const busy = useDelayed(loading, 200);
   const color = colorFor(k);
   const canUpdate = Boolean(r.update) && can(permFor(k, 'update'));
+  const canRemove = Boolean(r.remove) && can(permFor(k, 'delete'));
+  const canStatus = Boolean(r.statuses) && can(statusPermFor(k));
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: 'Hapus data?',
+      message: `"${rowLabel(data)}" akan dihapus permanen dan tidak bisa dikembalikan.`,
+      confirmText: 'Hapus',
+      danger: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await api.delete(`${r.path}/${id}`);
+      toast.success(`${rowLabel(data)} berhasil dihapus`);
+      navigate(`/r/${k}`);
+    } catch (e) {
+      notifyError(toast, e, 'Gagal menghapus');
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -424,7 +453,7 @@ function Detail({ k, r, id }) {
 
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
           {r.statuses && data && (
-            canUpdate ? (
+            canStatus ? (
               <StatusControl
                 basePath={r.path}
                 id={id}
@@ -434,10 +463,10 @@ function Detail({ k, r, id }) {
                 onChanged={() => setRefresh(x => x + 1)}
               />
             ) : (
-              <Typography variant="body2" color="text.secondary">Status: {data.status}</Typography>
+              <Typography variant="body2" color="text.secondary">Status: {statusLabel(data.status)}</Typography>
             )
           )}
-          {PRINTABLE.includes(k) && data && (
+          {isPrintable(r, k) && data && (
             <Button
               variant="outlined"
               color="secondary"
@@ -447,9 +476,20 @@ function Detail({ k, r, id }) {
               Cetak PDF
             </Button>
           )}
-          {canUpdate && data && (!r.statuses || data.status === 'draft') && (
+          {canUpdate && data && canEditResourceRow(r, data) && (
             <Button variant="contained" startIcon={<EditOutlined />} onClick={() => setEdit(true)}>
               Edit
+            </Button>
+          )}
+          {canRemove && data && canDeleteResourceRow(r, data) && (
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={deleting ? <CircularProgress size={14} color="inherit" /> : <DeleteOutlined />}
+              disabled={deleting}
+              onClick={remove}
+            >
+              Hapus
             </Button>
           )}
         </Stack>

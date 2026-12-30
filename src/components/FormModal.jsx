@@ -52,7 +52,7 @@ const toPayload = (f, val) => {
   return val;
 };
 
-function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts, loading = false }) {
+function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts, loading = false, row = null }) {
   if (f.type === 'permissions') {
     const list = opts.permissions || [];
     const toggle = id => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id]);
@@ -120,6 +120,11 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
       });
     }
 
+    if (value !== '' && value !== null && value !== undefined && !list.some(o => String(o.value) === String(value))) {
+      const fallback = typeof f.editLabel === 'function' ? f.editLabel(row || {}) : '';
+      list = [...list, { value, label: fallback || `#${value}` }];
+    }
+
     return (
       <FormControl fullWidth size="small" required={f.required} disabled={!!f.readOnly || !!f.disabled || (!!f.refBy && !ref)}>
         <InputLabel shrink>{f.label}{loading ? ' ...' : ''}</InputLabel>
@@ -149,6 +154,7 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
           <Checkbox
             size="small"
             checked={Boolean(value)}
+            disabled={!!f.disabled || !!f.readOnly}
             onChange={e => onChange(e.target.checked)}
           />
         }
@@ -166,6 +172,7 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
         rows={2}
         label={f.label}
         required={f.required}
+        disabled={!!f.disabled || !!f.readOnly}
         value={value ?? ''}
         onChange={e => onChange(e.target.value)}
         InputLabelProps={{ shrink: true }}
@@ -485,7 +492,9 @@ export default function FormModal({ r, row, onClose, onSaved }) {
               gap: 2,
             }}
           >
-            {fields.filter(f => f.type !== 'lines').map(f => (
+            {fields.filter(f => f.type !== 'lines').map(f => {
+              const lockedField = Boolean(isEdit && f.lockOnEdit);
+              return (
               <Box
                 key={f.name}
                 sx={f.type === 'permissions' || f.type === 'textarea' ? { gridColumn: '1 / -1' } : undefined}
@@ -496,15 +505,22 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                   </Typography>
                 )}
                 <FieldInput
-                  f={f}
+                  f={{
+                    ...f,
+                    readOnly: !!f.readOnly || lockedField,
+                    disabled: !!f.disabled || lockedField,
+                    locked: lockedField,
+                  }}
                   value={v[f.name]}
                   parentValue={f.dependsOn ? v[f.dependsOn] : undefined}
                   opts={opts}
                   loading={filling === f.name}
+                  row={detailRow}
                   onChange={val => setField(f.name, val)}
                 />
               </Box>
-            ))}
+              );
+            })}
           </Box>
 
           {fields.filter(f => f.type === 'lines').map(f => {
@@ -519,7 +535,7 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                   </Stack>
                   {lockedLines && (
                     <Typography variant="caption" color="text.secondary">
-                      Produk sudah mengikat dan tidak dapat diganti saat edit; kuantiti dan harga tetap dapat disesuaikan.
+                      {f.lockOnEditHint || 'Produk sudah mengikat dan tidak dapat diganti saat edit; kuantiti dan harga tetap dapat disesuaikan.'}
                     </Typography>
                   )}
                   {f.helpText && (

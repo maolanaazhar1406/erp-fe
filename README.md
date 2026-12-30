@@ -308,20 +308,22 @@ Browser memanggil API langsung dari komputer Anda, bukan dari dalam container. K
 | Satuan | `/api/v1/units` (CRUD) |
 | Customers | `/api/v1/customers` (CRUD) |
 | Suppliers | `/api/v1/suppliers` (CRUD) |
-| Purchase order | `/api/v1/purchase-orders` (list, detail, create, update, `PATCH /{id}/status`) |
-| Goods receipt | `/api/v1/goods-receipts` (list, detail, create; mendukung filter `warehouse_id`) |
-| Retur pembelian | `/api/v1/purchase-returns` (list, detail, create; mendukung filter `warehouse_id`) |
+| Purchase order | `/api/v1/purchase-orders` (CRUD, `PATCH /{id}/status`, cetak PDF) |
+| Goods receipt | `/api/v1/goods-receipts` (list, detail, create, update, delete; mendukung filter `warehouse_id`; cetak PDF) |
+| Retur pembelian | `/api/v1/purchase-returns` (list, detail, create, update/delete saat `pending`, `PATCH /{id}/status` approval; mendukung filter `warehouse_id`; cetak PDF) |
 | Gudang | `/api/v1/warehouses` (CRUD) |
 | Saldo stok | `GET /api/v1/inventory` (mendukung filter `warehouse_id`) |
 | Pergerakan stok | `GET /api/v1/inventory/movements` (mendukung filter `warehouse_id`) |
 | Penyesuaian stok | `POST /api/v1/inventory/adjustments` (memerlukan `warehouse_id`) |
-| Sales order | `/api/v1/sales-orders` (list, detail, create, update, `PATCH /{id}/status`; mendukung filter `warehouse_id`) |
-| Retur penjualan | `/api/v1/sales-returns` (list, detail, create; mendukung filter `warehouse_id`) |
-| Chart of accounts | `/api/v1/accounts` (list, detail, create, update) |
+| Sales order | `/api/v1/sales-orders` (CRUD, `PATCH /{id}/status`; mendukung filter `warehouse_id`; cetak PDF) |
+| Retur penjualan | `/api/v1/sales-returns` (list, detail, create, update/delete saat `pending`, `PATCH /{id}/status` approval; mendukung filter `warehouse_id`; cetak PDF) |
+| Chart of accounts | `/api/v1/accounts` (CRUD) |
 | Tarif pajak | `/api/v1/taxes` (CRUD; mendukung `?tax_type=` dan `?date=`) |
-| Jurnal umum | `/api/v1/journal-entries` (list, detail, create) |
-| Pembayaran | `/api/v1/payments` (list, detail, create) |
-| Pengembalian dana retur | `/api/v1/return-refunds` (list, detail, create) |
+| Jurnal umum | `/api/v1/journal-entries` (CRUD manual; jurnal sistem tidak dapat diubah/dihapus; cetak PDF) |
+| Saldo awal | `/api/v1/opening-balance` (CRUD; cetak PDF) |
+| Pembayaran | `/api/v1/payments` (list, detail, create, update metadata, delete dengan reversal; cetak PDF) |
+| Pengembalian dana retur | `/api/v1/return-refunds` (CRUD; cetak PDF) |
+| Audit log | `GET /api/v1/audit-logs` (permission `audit:read`, admin) |
 | Hutang / piutang | `GET /api/v1/accounts-payable`, `GET /api/v1/accounts-receivable` |
 | Laporan | `GET /api/v1/reports/{slug}?start_date=&end_date=`; neraca memakai `as_of_date` |
 
@@ -329,7 +331,7 @@ Slug laporan: `sales`, `purchases`, `inventory`, `stock-movements`, `accounts-pa
 
 ### Permission
 
-Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil untuk semua user, dan backend yang menolak request jika user tidak berhak.
+Tombol aksi pada `ResourcePage.jsx` disembunyikan berdasarkan permission pengguna (`can(permFor(...))` / `statusPermFor(...)`) dan status dokumen; backend tetap menjadi penentu akhir dengan menolak request yang tidak berhak. Tombol **Hapus** dan **Edit** hanya tampil pada status yang diizinkan (`editableStatuses`/`deletableStatuses`), dan jurnal sistem tidak dapat diedit/dihapus.
 
 | Permission | Dipakai untuk |
 |---|---|
@@ -338,11 +340,14 @@ Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil
 | `products:read/create/update/delete` | Produk, kategori, satuan |
 | `customers:read/create/update/delete` | Pelanggan |
 | `suppliers:read/create/update/delete` | Supplier |
-| `purchases:read/create/update` | Purchase order, goods receipt |
+| `purchases:read/create/update/delete` | Purchase order, goods receipt, retur pembelian |
+| `purchases:approve` | Approval retur pembelian |
 | `inventory:read/create/update/delete` | Gudang, stok, pergerakan stok, dan penyesuaian stok |
-| `sales:read/create/update` | Sales order |
-| `finance:read/create/update` | COA, jurnal, pembayaran, AP/AR |
+| `sales:read/create/update/delete` | Sales order, retur penjualan |
+| `sales:approve` | Approval retur penjualan |
+| `finance:read/create/update/delete` | COA, jurnal, saldo awal, pembayaran, refund, AP/AR |
 | `reports:read` | Laporan |
+| `audit:read` | Audit log (admin) |
 
 ## Catatan Pengembangan
 
@@ -353,9 +358,7 @@ Frontend tidak menyembunyikan tombol berdasarkan permission. Semua tombol tampil
 
 ## Rencana Pengembangan
 
-- Pencarian dan filter pada tabel
-- Validasi keseimbangan debit dan kredit pada jurnal umum
-- Menyembunyikan tombol berdasarkan permission dari JWT
+- Pencarian dan filter lanjutan pada tabel
 - Spinner di tombol Masuk dan indikator loading untuk dropdown form
 - Ekspor laporan ke PDF atau Excel
 - Health check container (`HEALTHCHECK` di Dockerfile)

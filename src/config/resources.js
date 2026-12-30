@@ -18,8 +18,8 @@ const PAYMENT_METHODS = [
   { value: 'giro', label: 'Cek / Giro' },
 ];
 
-const PO_STATUS = ['confirmed'];
-const SO_STATUS = ['confirmed', 'delivered'];
+const PO_STATUS = ['confirmed', 'cancelled'];
+const SO_STATUS = ['confirmed', 'delivered', 'cancelled'];
 const RETURN_STATUS = ['approved', 'rejected'];
 
 export const resources = {
@@ -88,7 +88,7 @@ export const resources = {
     ],
   },
   accounts: {
-    title: 'Chart of Accounts', path: '/api/v1/accounts', detail: true, create: true, update: true,
+    title: 'Chart of Accounts', path: '/api/v1/accounts', detail: true, create: true, update: true, remove: true,
     fields: [
       { name: 'code', label: 'Kode', required: true, only: 'create' },
       { name: 'name', label: 'Nama akun', required: true },
@@ -107,7 +107,8 @@ export const resources = {
     ],
   },
   'purchase-orders': {
-    title: 'Purchase Order', path: '/api/v1/purchase-orders', detail: true, create: true, update: true, statuses: PO_STATUS,
+    title: 'Purchase Order', path: '/api/v1/purchase-orders', detail: true, create: true, update: true, remove: true,
+    printable: true, statuses: PO_STATUS, editableStatuses: ['draft'], deletableStatuses: ['draft', 'cancelled'],
     orderSummary: { taxField: 'tax_id', taxesFrom: 'taxes', dateField: 'order_date', scope: 'purchase', linesField: 'items' },
     fields: [
       { name: 'supplier_id', label: 'Supplier', type: 'select', optionsFrom: 'suppliers', required: true },
@@ -149,12 +150,13 @@ export const resources = {
     ],
   },
   'goods-receipts': {
-    title: 'Goods Receipt', path: '/api/v1/goods-receipts', detail: true, create: true, filterByWarehouse: true,
+    title: 'Goods Receipt', path: '/api/v1/goods-receipts', detail: true, create: true, update: true, remove: true,
+    printable: true, filterByWarehouse: true,
     fields: [
       {
         name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number',
         optionFilter: o => o.status === 'confirmed',
-        required: true,
+        required: true, lockOnEdit: true, editLabel: row => row.po_number,
         // Saat PO dipilih, ambil detailnya dan isi otomatis baris "items"
         onSelect: {
           path: '/api/v1/purchase-orders',
@@ -167,28 +169,31 @@ export const resources = {
         },
       },
       {
-        name: 'warehouse_id', label: 'Gudang tujuan', type: 'select', optionsFrom: 'warehouses', required: true,
+        name: 'warehouse_id', label: 'Gudang tujuan', type: 'select', optionsFrom: 'warehouses', required: true, lockOnEdit: true,
         optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
       },
       { name: 'receipt_date', label: 'Tanggal terima', type: 'date', required: true },
       { name: 'notes', label: 'Catatan', type: 'textarea' },
       {
-        name: 'items', label: 'Item diterima', type: 'lines',
+        name: 'items', label: 'Item diterima', type: 'lines', lockOnEdit: true,
+        lockOnEditHint: 'Item dan gudang tidak dapat diubah saat edit; hanya tanggal terima dan catatan yang dapat disesuaikan.',
         fields: [
           { name: 'po_item_id', label: 'ID item PO', type: 'number', hidden: true, required: true },
           { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
-          { name: 'quantity_received', label: 'Qty diterima', type: 'number', required: true },
+          { name: 'quantity_received', label: 'Qty diterima', type: 'number', required: true, lockOnEdit: true },
         ],
       },
     ],
   },
   'purchase-returns': {
-    title: 'Retur Pembelian', path: '/api/v1/purchase-returns', detail: true, create: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    title: 'Retur Pembelian', path: '/api/v1/purchase-returns', detail: true, create: true, update: true, remove: true,
+    printable: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    editableStatuses: ['pending'], deletableStatuses: ['pending'],
     fields: [
       {
         name: 'po_id', label: 'Purchase Order', type: 'select', optionsFrom: 'purchase-orders', optionLabel: 'po_number',
         optionFilter: o => o.status === 'received',
-        required: true,
+        required: true, lockOnEdit: true, editLabel: row => row.po_number,
         onSelect: {
           path: '/api/v1/purchase-orders',
           target: 'items',
@@ -208,7 +213,8 @@ export const resources = {
       { name: 'return_date', label: 'Tanggal retur', type: 'date', required: true },
       { name: 'notes', label: 'Alasan / Catatan', type: 'textarea' },
       {
-        name: 'items', label: 'Item diretur', type: 'lines',
+        name: 'items', label: 'Item diretur', type: 'lines', lockOnEdit: true,
+        lockOnEditHint: 'Produk tidak dapat diganti saat edit; kuantitas retur masih dapat disesuaikan.',
         fields: [
           { name: 'po_item_id', label: 'ID item PO', type: 'number', hidden: true, required: true },
           { name: 'max_quantity', label: 'Maks', type: 'number', hidden: true },
@@ -241,7 +247,8 @@ export const resources = {
     ],
   },
   'sales-orders': {
-    title: 'Sales Order', path: '/api/v1/sales-orders', detail: true, create: true, update: true, statuses: SO_STATUS, filterByWarehouse: true,
+    title: 'Sales Order', path: '/api/v1/sales-orders', detail: true, create: true, update: true, remove: true,
+    printable: true, statuses: SO_STATUS, editableStatuses: ['draft'], deletableStatuses: ['draft', 'cancelled'], filterByWarehouse: true,
     orderSummary: { taxField: 'tax_id', taxesFrom: 'taxes', dateField: 'order_date', scope: 'sales', linesField: 'items' },
     fields: [
       { name: 'customer_id', label: 'Pelanggan', type: 'select', optionsFrom: 'customers', required: true },
@@ -272,12 +279,14 @@ export const resources = {
     ],
   },
   'sales-returns': {
-    title: 'Retur Penjualan', path: '/api/v1/sales-returns', detail: true, create: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    title: 'Retur Penjualan', path: '/api/v1/sales-returns', detail: true, create: true, update: true, remove: true,
+    printable: true, filterByWarehouse: true, statuses: RETURN_STATUS,
+    editableStatuses: ['pending'], deletableStatuses: ['pending'],
     fields: [
       {
         name: 'so_id', label: 'Sales Order', type: 'select', optionsFrom: 'sales-orders', optionLabel: 'so_number',
         optionFilter: o => o.status === 'delivered',
-        required: true,
+        required: true, lockOnEdit: true, editLabel: row => row.so_number,
         onSelect: {
           path: '/api/v1/sales-orders',
           target: 'items',
@@ -297,7 +306,8 @@ export const resources = {
       { name: 'return_date', label: 'Tanggal retur', type: 'date', required: true },
       { name: 'notes', label: 'Alasan / Catatan', type: 'textarea' },
       {
-        name: 'items', label: 'Item diretur', type: 'lines',
+        name: 'items', label: 'Item diretur', type: 'lines', lockOnEdit: true,
+        lockOnEditHint: 'Produk tidak dapat diganti saat edit; kuantitas retur masih dapat disesuaikan.',
         fields: [
           { name: 'so_item_id', label: 'ID item SO', type: 'number', hidden: true, required: true },
           { name: 'max_quantity', label: 'Maks', type: 'number', hidden: true },
@@ -308,7 +318,10 @@ export const resources = {
     ],
   },
   'journal-entries': {
-    title: 'Jurnal Umum', path: '/api/v1/journal-entries', detail: true, create: true,
+    title: 'Jurnal Umum', path: '/api/v1/journal-entries', detail: true, create: true, update: true, remove: true,
+    printable: true,
+    canEditRow: row => !row?.reference_type || row.reference_type === 'manual',
+    canDeleteRow: row => !row?.reference_type || row.reference_type === 'manual',
     fields: [
       { name: 'entry_date', label: 'Tanggal', type: 'date', required: true },
       { name: 'description', label: 'Keterangan', required: true },
@@ -326,10 +339,11 @@ export const resources = {
     ],
   },
   payments: {
-    title: 'Pembayaran', path: '/api/v1/payments', detail: true, create: true,
+    title: 'Pembayaran', path: '/api/v1/payments', detail: true, create: true, update: true, remove: true,
+    printable: true,
     fields: [
       {
-        name: 'payment_type', label: 'Jenis', type: 'select',
+        name: 'payment_type', label: 'Jenis', type: 'select', lockOnEdit: true,
         options: [
           { value: 'receivable', label: 'Penerimaan Piutang (Pelanggan)' },
           { value: 'payable', label: 'Pembayaran Hutang (Supplier)' },
@@ -337,7 +351,8 @@ export const resources = {
         required: true,
       },
       {
-        name: 'reference_id', label: 'Referensi (Piutang/Hutang)', type: 'select', required: true,
+        name: 'reference_id', label: 'Referensi (Piutang/Hutang)', type: 'select', required: true, lockOnEdit: true,
+        editLabel: row => row.number,
         // Pilihan bergantung pada payment_type dan hanya menampilkan tagihan/hutang yang belum lunas
         dependsOn: 'payment_type',
         refBy: {
@@ -355,7 +370,7 @@ export const resources = {
           },
         },
       },
-      { name: 'amount', label: 'Jumlah', type: 'number', required: true },
+      { name: 'amount', label: 'Jumlah', type: 'number', required: true, lockOnEdit: true },
       { name: 'payment_date', label: 'Tanggal bayar', type: 'date', required: true },
       {
         name: 'payment_method', label: 'Metode', type: 'select',
@@ -363,7 +378,7 @@ export const resources = {
         default: 'bank_transfer', required: true,
       },
       {
-        name: 'account_id', label: 'Akun Kas / Bank', type: 'select', optionsFrom: 'accounts', required: true,
+        name: 'account_id', label: 'Akun Kas / Bank', type: 'select', optionsFrom: 'accounts', required: true, lockOnEdit: true,
         optionFilter: a => a.account_type === 'asset' && /^11/.test(String(a.code || '')) && a.is_active !== false,
         optionLabel: a => `${a.code} - ${a.name}`,
       },
@@ -371,10 +386,11 @@ export const resources = {
     ],
   },
   'return-refunds': {
-    title: 'Pengembalian Dana Retur', path: '/api/v1/return-refunds', detail: true, create: true,
+    title: 'Pengembalian Dana Retur', path: '/api/v1/return-refunds', detail: true, create: true, update: true, remove: true,
+    printable: true,
     fields: [
       {
-        name: 'return_type', label: 'Jenis retur', type: 'select',
+        name: 'return_type', label: 'Jenis retur', type: 'select', lockOnEdit: true,
         options: [
           { value: 'purchase_return', label: 'Retur Pembelian (Dana Masuk dari Supplier)' },
           { value: 'sales_return', label: 'Retur Penjualan (Dana Keluar ke Pelanggan)' },
@@ -382,7 +398,8 @@ export const resources = {
         required: true,
       },
       {
-        name: 'reference_id', label: 'Referensi Retur', type: 'select', required: true,
+        name: 'reference_id', label: 'Referensi Retur', type: 'select', required: true, lockOnEdit: true,
+        editLabel: row => row.return_number,
         dependsOn: 'return_type',
         refBy: {
           purchase_return: {
@@ -427,7 +444,8 @@ export const resources = {
     ],
   },
   'opening-balance': {
-    title: 'Saldo Awal', path: '/api/v1/opening-balance', detail: true, create: true,
+    title: 'Saldo Awal', path: '/api/v1/opening-balance', detail: true, create: true, update: true, remove: true,
+    printable: true,
     detailHide: ['reference_type', 'reference_id', 'created_by'],
     listColumns: [
       { key: 'entry_number', label: 'No. Saldo' },
@@ -668,3 +686,26 @@ export const PERM = {
 };
 
 export const permFor = (key, action) => `${PERM[key]}:${action}`;
+
+// Return approval uses dedicated backend permissions.
+export const STATUS_ACTION = {
+  'purchase-returns': 'approve',
+  'sales-returns': 'approve',
+};
+export const statusPermFor = key => permFor(key, STATUS_ACTION[key] || 'update');
+
+export const canEditResourceRow = (r, row) => {
+  if (!r?.update) return false;
+  if (typeof r.canEditRow === 'function' && !r.canEditRow(row)) return false;
+  if (!r.statuses) return true;
+  const allowed = r.editableStatuses || ['draft'];
+  return allowed.includes(row?.status);
+};
+
+export const canDeleteResourceRow = (r, row) => {
+  if (!r?.remove) return false;
+  if (typeof r.canDeleteRow === 'function' && !r.canDeleteRow(row)) return false;
+  if (!r.statuses) return true;
+  const allowed = r.deletableStatuses || r.editableStatuses || ['draft'];
+  return allowed.includes(row?.status);
+};
