@@ -91,9 +91,8 @@ export default function Layout() {
   }, [openGroups]);
 
   useEffect(() => {
-    if (activeGroup) {
-      setOpenGroups(o => (o[activeGroup] ? o : { ...o, [activeGroup]: true }));
-    }
+    // Buka hanya grup aktif; grup lain ditutup agar sidebar tidak terus terbuka.
+    setOpenGroups(activeGroup ? { [activeGroup]: true } : {});
   }, [activeGroup]);
 
   useEffect(() => {
@@ -101,7 +100,10 @@ export default function Layout() {
   }, [pathname, isMobile]);
 
   const isOpen = group => openGroups[group] ?? group === activeGroup;
-  const toggleGroup = group => setOpenGroups(o => ({ ...o, [group]: !isOpen(group) }));
+  const toggleGroup = group => {
+    const nextOpen = !isOpen(group);
+    setOpenGroups(nextOpen ? { [group]: true } : {});
+  };
 
   const visibleMenu = menu
     .map(g => ({ ...g, items: g.items.filter(k => can(permFor(k, 'read'))) }))

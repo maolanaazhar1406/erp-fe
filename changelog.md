@@ -44,6 +44,22 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 - UX pencegahan penghapusan tidak sengaja: pembayaran approved tidak bisa diedit/dihapus; goods receipt/sales order yang sudah memiliki bukti pembayaran ditolak backend dengan pesan konflik.
 
+### 2026-12-30 (lanjutan) — Sidebar, saldo awal stok, dan HPP produk
+
+#### Added
+
+- Menu/resource **Saldo Awal Stok** (`/r/opening-stock`) untuk input bulk saldo awal migrasi per produk+gudang (qty + harga pokok), dengan daftar riwayat dan aksi hapus.
+- Field HPP di form Produk: Harga Beli, Biaya Overhead/Lain per Unit, HPP Final, Margin %, Harga Jual (patokan harga jual dan nilai persediaan).
+
+#### Changed
+
+- Sidebar diubah ke perilaku accordion: hanya satu grup menu terbuka; grup mengikuti menu aktif; jika tidak ada grup aktif (Dashboard) grup tertutup (`Layout.jsx`).
+- Resource Produk menampilkan kolom HPP (harga beli, overhead, HPP, margin, harga jual).
+
+#### Fixed
+
+- Perbaikan UX saldo awal stok: data yang sudah tersimpan kini tampil di daftar (sebelumnya halaman create-only sehingga terlihat kosong) dan bisa dihapus bila salah input (dengan reversal stok/jurnal).
+
 ### Added
 
 - Menambahkan tombol **Kembali ke landing page** pada halaman login untuk memudahkan navigasi kembali ke `/`.

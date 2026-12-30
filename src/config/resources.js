@@ -43,14 +43,27 @@ export const resources = {
   },
   products: {
     title: 'Produk', path: '/api/v1/products', detail: true, create: true, update: true, remove: true,
+    listColumns: [
+      { key: 'code', label: 'Kode' },
+      { key: 'name', label: 'Nama' },
+      { key: 'category_name', label: 'Kategori' },
+      { key: 'purchase_cost', label: 'Harga Beli' },
+      { key: 'overhead_cost', label: 'Overhead/Unit' },
+      { key: 'cost', label: 'HPP (Pokok)' },
+      { key: 'margin_percent', label: 'Margin %' },
+      { key: 'price', label: 'Harga Jual' },
+    ],
     fields: [
       { name: 'code', label: 'Kode', required: true },
       { name: 'name', label: 'Nama', required: true },
       { name: 'description', label: 'Deskripsi', type: 'textarea' },
       { name: 'category_id', label: 'Kategori', type: 'select', optionsFrom: 'product-categories', required: true },
       { name: 'unit_id', label: 'Satuan', type: 'select', optionsFrom: 'units', required: true },
-      // { name: 'price', label: 'Harga', type: 'number', required: true },
-      { name: 'cost', label: 'Harga', type: 'number', required: true },
+      { name: 'purchase_cost', label: 'Harga Beli (per unit)', type: 'number', required: true, hint: 'Harga beli dari supplier / biaya bahan per unit.' },
+      { name: 'overhead_cost', label: 'Biaya Overhead/Lain (per unit)', type: 'number', hint: 'Alokasi gaji, listrik, sewa, ongkir, packing, dll per unit. HPP = Harga Beli + Overhead.' },
+      { name: 'cost', label: 'HPP Final (otomatis)', type: 'number', hint: 'HPP = Harga Beli + Overhead. Dipakai sebagai nilai persediaan/COGS. Bisa diisi manual jika perlu.' },
+      { name: 'margin_percent', label: 'Margin (%)', type: 'number', hint: 'Jika diisi, harga jual dihitung otomatis: HPP x (1 + Margin%).' },
+      { name: 'price', label: 'Harga Jual', type: 'number', required: true, hint: 'Patokan harga jual. Akan dihitung otomatis bila margin diisi.' },
     ],
   },
   'product-categories': {
@@ -244,6 +257,35 @@ export const resources = {
       { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
       { name: 'quantity', label: 'Qty (negatif = kurang)', type: 'number', allowNegative: true, required: true },
       { name: 'notes', label: 'Alasan / Catatan', required: true },
+    ],
+  },
+  'opening-stock': {
+    title: 'Saldo Awal Stok', path: '/api/v1/inventory/opening-stocks', create: true, remove: true,
+    listColumns: [
+      { key: 'product_name', label: 'Produk' },
+      { key: 'warehouse_name', label: 'Gudang' },
+      { key: 'quantity', label: 'Qty Awal' },
+      { key: 'unit_cost', label: 'Harga Pokok' },
+      { key: 'total_cost', label: 'Nilai' },
+      { key: 'notes', label: 'Catatan' },
+      { key: 'created_at', label: 'Dibuat' },
+    ],
+    fields: [
+      { name: 'entry_date', label: 'Tanggal saldo awal', type: 'date', required: true },
+      { name: 'notes', label: 'Keterangan', type: 'textarea', default: 'Saldo awal stok migrasi' },
+      {
+        name: 'items', label: 'Item stok awal', type: 'lines', minRows: 1,
+        helpText: 'Isi stok awal per produk dan gudang. Satu produk+gudang hanya bisa diinput sekali. Harga pokok dipakai untuk menjurnal nilai persediaan ke neraca (Debit Persediaan, Kredit Modal).',
+        fields: [
+          {
+            name: 'warehouse_id', label: 'Gudang', type: 'select', optionsFrom: 'warehouses', required: true,
+            optionLabel: o => (o.code ? `${o.code} - ${o.name}` : o.name),
+          },
+          { name: 'product_id', label: 'Produk', type: 'select', optionsFrom: 'products', required: true },
+          { name: 'quantity', label: 'Qty awal', type: 'number', required: true },
+          { name: 'unit_cost', label: 'Harga pokok (opsional)', type: 'number' },
+        ],
+      },
     ],
   },
   'sales-orders': {
@@ -551,7 +593,7 @@ export const menu = [
   { group: 'Pengguna', items: ['users', 'roles'] },
   { group: 'Master Data', items: ['products', 'product-categories', 'units', 'customers', 'suppliers'] },
   { group: 'Pengadaan', items: ['purchase-orders', 'goods-receipts', 'purchase-returns'] },
-  { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments'] },
+  { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments', 'opening-stock'] },
   { group: 'Penjualan', items: ['sales-orders', 'sales-returns'] },
   { group: 'Keuangan', items: ['accounts', 'taxes', 'journal-entries', 'opening-balance', 'payments', 'return-refunds', 'accounts-payable', 'accounts-receivable'] },
 ];
@@ -674,6 +716,7 @@ export const PERM = {
   inventory: 'inventory',
   'stock-movements': 'inventory',
   'stock-adjustments': 'inventory',
+  'opening-stock': 'inventory',
   'sales-orders': 'sales',
   'sales-returns': 'sales',
   accounts: 'finance',
