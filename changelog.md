@@ -60,6 +60,17 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 - Perbaikan UX saldo awal stok: data yang sudah tersimpan kini tampil di daftar (sebelumnya halaman create-only sehingga terlihat kosong) dan bisa dihapus bila salah input (dengan reversal stok/jurnal).
 
+### 2026-12-30 (lanjutan) — Format mata uang & validasi nominal pembayaran
+
+#### Changed
+
+- Input nominal pembayaran dan pengembalian dana retur (`payments`, `return-refunds`) memakai format mata uang Rupiah dengan pemisah ribuan dan 2 desimal (`Rp x.xxx.xxx,xx`) agar lebih mudah dibaca.
+- Saat memilih referensi tagihan/retur, nominal otomatis terisi sisa tagihan dan menampilkan info sisa.
+
+#### Fixed
+
+- Validasi frontend mencegah nominal pembayaran/refund <= 0 atau melebihi sisa tagihan, dengan pesan peringatan langsung pada field sebelum submit (backend tetap memvalidasi sebagai lapisan akhir).
+
 ### Added
 
 - Menambahkan tombol **Kembali ke landing page** pada halaman login untuk memudahkan navigasi kembali ke `/`.

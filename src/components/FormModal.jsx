@@ -27,6 +27,28 @@ const flatten = (fs, out = []) => {
   return out;
 };
 
+const formatCurrencyInput = (value) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const raw = String(value).replace(/[^0-9,.-]/g, '').replace(/(?!^)-/g, '');
+  if (raw === '' || raw === '-' || raw === ',' || raw === '.') return raw;
+  const normalized = raw.replace(/\./g, '').replace(',', '.');
+  const num = Number(normalized);
+  if (!Number.isFinite(num)) return '';
+  const parts = Math.abs(num).toFixed(2).split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const sign = num < 0 ? '-' : '';
+  return sign + parts[0] + ',' + parts[1];
+};
+
+const parseCurrencyInput = (text) => {
+  if (text === '' || text === null || text === undefined) return '';
+  const cleaned = String(text).replace(/[^0-9,.-]/g, '');
+  if (cleaned === '' || cleaned === '-' || cleaned === ',') return cleaned;
+  const normalized = cleaned.replace(/\./g, '').replace(',', '.');
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : '';
+};
+
 const emptyLine = f => Object.fromEntries(f.fields.map(sf => [sf.name, sf.default ?? '']));
 
 function initialValues(fields, row) {
@@ -51,6 +73,48 @@ const toPayload = (f, val) => {
   if (f.type === 'select') return val === '' ? null : (isNaN(val) ? val : Number(val));
   return val;
 };
+
+function CurrencyField({ f, value, onChange }) {
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState('');
+  const warnObj = f.warning && typeof f.warning === 'object' ? f.warning : (f.warning ? { text: f.warning, error: true } : null);
+  const display = focused ? text : (value === '' || value === null || value === undefined ? '' : formatCurrencyInput(value));
+
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      label={`${f.label}${f.readOnly && !f.locked ? ' (otomatis)' : ''}`}
+      required={f.required}
+      disabled={!!f.disabled}
+      value={display}
+      onFocus={() => {
+        setFocused(true);
+        setText(value === '' || value === null || value === undefined ? '' : String(value).replace('.', ','));
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = parseCurrencyInput(text);
+        onChange?.(parsed === '' ? '' : parsed);
+      }}
+      onChange={f.readOnly || f.disabled ? undefined : e => {
+        const next = e.target.value;
+        setText(next);
+        const parsed = parseCurrencyInput(next);
+        onChange?.(parsed === '' ? '' : parsed);
+      }}
+      InputLabelProps={{ shrink: true }}
+      inputProps={{ inputMode: 'decimal', readOnly: !!f.readOnly }}
+      helperText={warnObj?.text || f.hint || ' '}
+      error={!!warnObj?.error}
+      FormHelperTextProps={{ sx: { minHeight: 20, mt: 0.5, color: warnObj && !warnObj.error ? 'success.main' : undefined } }}
+      InputProps={{
+        startAdornment: <Typography variant="body2" color="text.secondary" sx={{ mr: 0.75 }}>Rp</Typography>,
+      }}
+      sx={f.readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover', cursor: 'not-allowed' } } : undefined}
+    />
+  );
+}
 
 function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts, loading = false, row = null }) {
   if (f.type === 'permissions') {
@@ -180,6 +244,31 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
     );
   }
 
+  if (f.type === 'currency') {
+    const display = value === '' || value === null || value === undefined ? '' : formatCurrencyInput(value);
+    const warnObj = f.warning && typeof f.warning === 'object' ? f.warning : (f.warning ? { text: f.warning, error: true } : null);
+    return (
+      <TextField
+        fullWidth
+        size="small"
+        label={`${f.label}${f.readOnly && !f.locked ? ' (otomatis)' : ''}`}
+        required={f.required}
+        disabled={!!f.disabled}
+        value={display}
+        onChange={f.readOnly || f.disabled ? undefined : e => onChange(parseCurrencyInput(e.target.value))}
+        InputLabelProps={{ shrink: true }}
+        inputProps={{ inputMode: 'decimal', readOnly: !!f.readOnly }}
+        helperText={warnObj?.text || f.hint || ' '}
+        error={!!warnObj?.error}
+        FormHelperTextProps={{ sx: { minHeight: 20, mt: 0.5, color: warnObj && !warnObj.error ? 'success.main' : undefined } }}
+        InputProps={{
+          startAdornment: <Typography variant="body2" color="text.secondary" sx={{ mr: 0.75 }}>Rp</Typography>,
+        }}
+        sx={f.readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover', cursor: 'not-allowed' } } : undefined}
+      />
+    );
+  }
+
   return (
     <TextField
       fullWidth
@@ -197,6 +286,8 @@ function FieldInput({ f, value, parentValue, warehouseId = null, onChange, opts,
         max: f.type === 'number' ? f.max : undefined,
         readOnly: !!f.readOnly,
       }}
+      helperText={f.warning || f.hint || undefined}
+      error={!!f.warning}
       sx={f.readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover', cursor: 'not-allowed' } } : undefined}
     />
   );
@@ -438,6 +529,27 @@ export default function FormModal({ r, row, onClose, onSaved }) {
       }
     }
 
+    // Validate payment/refund amount against remaining bill.
+    for (const f of fields) {
+      if (f.maxFromRef && typeof f.remainingOf === 'function') {
+        const refId = v[f.maxFromRef];
+        const refOptions = opts[f.maxFromRef] || [];
+        const selected = refOptions.find(o => String(o.id) === String(refId));
+        if (selected) {
+          const maxValue = f.remainingOf(selected);
+          const amount = Number(payload[f.name]);
+          if (!Number.isFinite(amount) || amount <= 0) {
+            setErr(`${f.label} harus lebih dari 0.`);
+            return;
+          }
+          if (amount > maxValue) {
+            setErr(`${f.label} melebihi sisa tagihan. Maksimal Rp ${Number(maxValue).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`);
+            return;
+          }
+        }
+      }
+    }
+
     const returnLines = fields.find(f =>
       f.type === 'lines' && f.fields.some(field => field.maxFrom)
     );
@@ -494,6 +606,25 @@ export default function FormModal({ r, row, onClose, onSaved }) {
           >
             {fields.filter(f => f.type !== 'lines').map(f => {
               const lockedField = Boolean(isEdit && f.lockOnEdit);
+              let warning = f.warning;
+              let maxValue = f.max;
+              if (f.maxFromRef && typeof f.remainingOf === 'function') {
+                const refId = v[f.maxFromRef];
+                const refOptions = opts[f.maxFromRef] || [];
+                const selected = refOptions.find(o => String(o.id) === String(refId));
+                if (selected) {
+                  maxValue = f.remainingOf(selected);
+                  const amount = Number(v[f.name]);
+                  const maxFmt = `Rp ${Number(maxValue).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  if (v[f.name] !== '' && Number.isFinite(amount)) {
+                    if (amount <= 0) warning = { text: 'Nominal harus lebih dari 0.', error: true };
+                    else if (amount > maxValue) warning = { text: `Nominal melebihi sisa tagihan (maks. ${maxFmt}).`, error: true };
+                    else warning = { text: `Sisa tagihan: ${maxFmt}`, error: false };
+                  } else {
+                    warning = { text: `Sisa tagihan: ${maxFmt}`, error: false };
+                  }
+                }
+              }
               return (
               <Box
                 key={f.name}
@@ -510,6 +641,8 @@ export default function FormModal({ r, row, onClose, onSaved }) {
                     readOnly: !!f.readOnly || lockedField,
                     disabled: !!f.disabled || lockedField,
                     locked: lockedField,
+                    warning,
+                    max: maxValue,
                   }}
                   value={v[f.name]}
                   parentValue={f.dependsOn ? v[f.dependsOn] : undefined}
