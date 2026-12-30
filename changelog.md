@@ -4,6 +4,21 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ## [Unreleased]
 
+### 2026-12-30 (lanjutan) — Sidebar berdasarkan role
+
+#### Changed
+
+- Sidebar (`src/components/Layout.jsx`) kini menampilkan menu sesuai role pengguna, bukan hanya berdasarkan permission generik.
+- Konfigurasi sidebar per role dibuat dinamis/terpusat di `src/config/resources.js` (`ROLE_SIDEBAR`) sehingga role baru bisa ditambahkan tanpa mengubah logika sidebar.
+- Pemetaan default:
+  - **Finance** (`finance`): hanya menu **Keuangan** + **Laporan** + **Audit log**.
+  - **Gudang/SCM** (`scm`): hanya menu terkait gudang/procurement (**Master Data** produk-kategori-satuan-supplier, **Pengadaan**, **Inventori**) + **Laporan**.
+  - **Sales** (`sales`): hanya menu terkait penjualan (**Master Data** produk-pelanggan, **Penjualan**) + **Laporan**.
+  - **HR** (`hr`): hanya menu terkait SDM (**Pengguna**) + **Laporan** + **Audit log**.
+  - **Role lain / role baru yang belum dikonfigurasi**: tetap memakai filter permission bawaan (fallback aman).
+- Menu **Dashboard** tetap tampil untuk semua role. Filter role diterapkan bersamaan dengan pengecekan permission sebagai pengaman.
+- Pengaturan sidebar juga bisa dioverride dari halaman **Pengaturan** (JSON, disimpan di localStorage) untuk penyesuaian cepat tanpa rebuild.
+
 ### 2026-12-30 — Kelengkapan CRUD transaksi, approval retur, dan cetak dokumen
 
 #### Added

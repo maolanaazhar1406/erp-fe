@@ -1,11 +1,14 @@
-import { Box, Button, Paper, Stack, Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Alert, Box, Button, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
   CheckOutlined, DesktopOutlined, MenuOutlined, MoonOutlined, ReloadOutlined,
-  SunOutlined, TableOutlined,
+  SaveOutlined, SunOutlined, TableOutlined,
 } from '@ant-design/icons';
 import { usePrefs, ACCENTS } from '../context/PrefsContext';
 import MainCard from '../components/MainCard';
+import { ROLE_SIDEBAR, ROLE_SIDEBAR_STORAGE_KEY } from '../config/resources';
+import { useToast } from '../context/FeedbackContext';
 
 const THEMES = [
   { value: 'light', label: 'Terang', icon: SunOutlined, bg: '#fafafb', card: '#ffffff', bar: '#e6ebf1' },
@@ -16,6 +19,40 @@ const THEMES = [
 export default function Settings() {
   const theme = useTheme();
   const { prefs, update, reset } = usePrefs();
+  const toast = useToast();
+
+  const loadSidebarConfig = () => {
+    try {
+      const raw = localStorage.getItem(ROLE_SIDEBAR_STORAGE_KEY);
+      if (raw) return JSON.stringify(JSON.parse(raw), null, 2);
+    } catch {}
+    return JSON.stringify(ROLE_SIDEBAR, null, 2);
+  };
+
+  const [sidebarConfig, setSidebarConfig] = useState(loadSidebarConfig);
+  const [sidebarError, setSidebarError] = useState('');
+
+  const saveSidebarConfig = () => {
+    try {
+      const parsed = JSON.parse(sidebarConfig);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setSidebarError('Konfigurasi harus berupa object JSON.');
+        return;
+      }
+      localStorage.setItem(ROLE_SIDEBAR_STORAGE_KEY, JSON.stringify(parsed));
+      setSidebarError('');
+      toast.success('Pengaturan sidebar disimpan. Muat ulang halaman untuk melihat perubahan.');
+    } catch (e) {
+      setSidebarError(`Format JSON tidak valid: ${e.message}`);
+    }
+  };
+
+  const resetSidebarConfig = () => {
+    localStorage.removeItem(ROLE_SIDEBAR_STORAGE_KEY);
+    setSidebarConfig(JSON.stringify(ROLE_SIDEBAR, null, 2));
+    setSidebarError('');
+    toast.success('Pengaturan sidebar dikembalikan ke default.');
+  };
 
   return (
     <Stack spacing={2.5} sx={{ maxWidth: 820 }}>
@@ -156,6 +193,38 @@ export default function Settings() {
             onChange={e => update({ motion: e.target.checked })}
             color="primary"
           />
+        </Stack>
+      </MainCard>
+
+      <MainCard title="Pengaturan Sidebar per Role">
+        <Stack spacing={1.5}>
+          <Typography variant="body2" color="text.secondary">
+            Atur menu sidebar yang tampil untuk setiap role. Format JSON: key = nama role, value berisi <code>groups</code> (nama grup: "*" atau daftar item), <code>reports</code>, dan <code>audit</code>.
+            Role yang tidak ada di konfigurasi akan memakai filter permission bawaan (aman untuk role baru).
+          </Typography>
+          <Alert severity="info" variant="outlined">
+            Contoh menambah role baru: tambahkan key role (mis. <code>"purchasing"</code>) dengan grup/menu yang boleh ditampilkan.
+          </Alert>
+          <TextField
+            label="Konfigurasi sidebar (JSON)"
+            value={sidebarConfig}
+            onChange={e => setSidebarConfig(e.target.value)}
+            multiline
+            minRows={10}
+            maxRows={24}
+            fullWidth
+            InputProps={{ sx: { fontFamily: 'monospace', fontSize: 12 } }}
+            error={!!sidebarError}
+            helperText={sidebarError || ' '}
+          />
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button variant="outlined" color="secondary" startIcon={<ReloadOutlined />} onClick={resetSidebarConfig}>
+              Reset sidebar default
+            </Button>
+            <Button variant="contained" startIcon={<SaveOutlined />} onClick={saveSidebarConfig}>
+              Simpan pengaturan sidebar
+            </Button>
+          </Stack>
         </Stack>
       </MainCard>
 

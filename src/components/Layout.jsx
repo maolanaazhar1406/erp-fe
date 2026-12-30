@@ -15,7 +15,7 @@ import {
   RollbackOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
-import { resources, menu, permFor } from '../config/resources';
+import { resources, menu, permFor, ROLE_SIDEBAR, ROLE_SIDEBAR_STORAGE_KEY } from '../config/resources';
 import Avatar from './Avatar';
 import Logo from './Logo';
 import Topbar from './Topbar';
@@ -105,11 +105,31 @@ export default function Layout() {
     setOpenGroups(nextOpen ? { [group]: true } : {});
   };
 
+  let roleSidebar = ROLE_SIDEBAR;
+  try {
+    const raw = localStorage.getItem(ROLE_SIDEBAR_STORAGE_KEY);
+    const extra = raw ? JSON.parse(raw) : null;
+    if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+      roleSidebar = { ...ROLE_SIDEBAR, ...extra };
+    }
+  } catch {
+    roleSidebar = ROLE_SIDEBAR;
+  }
+  const roleMenu = roleSidebar[user?.role];
   const visibleMenu = menu
-    .map(g => ({ ...g, items: g.items.filter(k => can(permFor(k, 'read'))) }))
+    .map(g => {
+      const allowed = roleMenu ? roleMenu.groups[g.group] : null;
+      const items = g.items.filter(k => {
+        if (roleMenu && !allowed) return false; // grup tidak ada di config role
+        if (allowed === '*') return can(permFor(k, 'read')); // semua item di grup
+        if (Array.isArray(allowed) && !allowed.includes(k)) return false;
+        return can(permFor(k, 'read'));
+      });
+      return { ...g, items };
+    })
     .filter(g => g.items.length > 0);
-  const canReports = can('reports:read');
-  const canAudit = can('audit:read');
+  const canReports = roleMenu ? (roleMenu.reports && can('reports:read')) : can('reports:read');
+  const canAudit = roleMenu ? (roleMenu.audit && can('audit:read')) : can('audit:read');
 
   const handleToggleDrawer = () => {
     if (isMobile) setMobileOpen(o => !o);

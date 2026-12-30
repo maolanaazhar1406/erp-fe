@@ -756,3 +756,45 @@ export const canDeleteResourceRow = (r, row) => {
   const allowed = r.deletableStatuses || r.editableStatuses || ['draft'];
   return allowed.includes(row?.status);
 };
+
+// Konfigurasi visibilitas sidebar per role.
+// - Key = nama role (sesuai role di backend, huruf kecil).
+// - groups: daftar grup menu yang ditampilkan; nilai '*' = semua item di grup, atau array item key.
+// - reports/audit: tampilkan menu Laporan / Audit log.
+// - Role yang TIDAK ada di sini otomatis memakai filter permission bawaan (aman untuk role baru).
+// Tambahkan role baru di sini saat role baru dibuat.
+export const ROLE_SIDEBAR_STORAGE_KEY = 'erp_role_sidebar_config';
+
+export const ROLE_SIDEBAR = {
+  finance: {
+    groups: {
+      Keuangan: '*',
+    },
+    reports: true,
+    audit: true,
+  },
+  scm: {
+    groups: {
+      'Master Data': ['products', 'product-categories', 'units', 'suppliers'],
+      Pengadaan: '*',
+      Inventori: '*',
+    },
+    reports: true,
+    audit: false,
+  },
+  sales: {
+    groups: {
+      'Master Data': ['products', 'customers'],
+      Penjualan: '*',
+    },
+    reports: true,
+    audit: false,
+  },
+  hr: {
+    groups: {
+      Pengguna: '*',
+    },
+    reports: true,
+    audit: true,
+  },
+};
