@@ -340,7 +340,7 @@ export const resources = {
   },
   payments: {
     title: 'Pembayaran', path: '/api/v1/payments', detail: true, create: true, update: true, remove: true,
-    printable: true,
+    printable: true, statuses: ['approved'], editableStatuses: ['pending'], deletableStatuses: ['pending'],
     fields: [
       {
         name: 'payment_type', label: 'Jenis', type: 'select', lockOnEdit: true,
@@ -566,6 +566,7 @@ Object.assign(resources.payments, {
     { key: 'amount', label: 'Jumlah' },
     { key: 'payment_date', label: 'Tanggal' },
     { key: 'payment_method', label: 'Metode' },
+    { key: 'status', label: 'Status' },
   ],
 });
 
@@ -691,6 +692,7 @@ export const permFor = (key, action) => `${PERM[key]}:${action}`;
 export const STATUS_ACTION = {
   'purchase-returns': 'approve',
   'sales-returns': 'approve',
+  'payments': 'approve',
 };
 export const statusPermFor = key => permFor(key, STATUS_ACTION[key] || 'update');
 

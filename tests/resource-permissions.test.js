@@ -39,9 +39,10 @@ test('transaction resources expose update/remove flags and printable support', (
   }
 });
 
-test('return approval uses dedicated approve permissions', () => {
+test('return/payment approval uses dedicated approve permissions', () => {
   assert.equal(statusPermFor('purchase-returns'), 'purchases:approve');
   assert.equal(statusPermFor('sales-returns'), 'sales:approve');
+  assert.equal(statusPermFor('payments'), 'finance:approve');
   assert.equal(statusPermFor('purchase-orders'), 'purchases:update');
   assert.equal(permFor('purchase-orders', 'delete'), 'purchases:delete');
   assert.equal(permFor('sales-returns', 'delete'), 'sales:delete');
@@ -80,6 +81,14 @@ test('payment and return refund identity fields are locked on edit', () => {
   for (const name of ['payment_type', 'reference_id', 'amount', 'account_id']) {
     assert.equal(payment.fields.find(f => f.name === name)?.lockOnEdit, true, `${name} must be locked`);
   }
+  assert.deepEqual(payment.statuses, ['approved']);
+  assert.deepEqual(payment.editableStatuses, ['pending']);
+  assert.deepEqual(payment.deletableStatuses, ['pending']);
+  assert.equal(statusPermFor('payments'), 'finance:approve');
+  assert.equal(canEditResourceRow(payment, { status: 'pending' }), true);
+  assert.equal(canEditResourceRow(payment, { status: 'approved' }), false);
+  assert.equal(canDeleteResourceRow(payment, { status: 'pending' }), true);
+  assert.equal(canDeleteResourceRow(payment, { status: 'approved' }), false);
   const refund = resources['return-refunds'];
   for (const name of ['return_type', 'reference_id']) {
     assert.equal(refund.fields.find(f => f.name === name)?.lockOnEdit, true, `${name} must be locked`);
@@ -98,7 +107,7 @@ test('approval helpers label statuses and build approval dialogs', () => {
   assert.equal(isTerminalStatus('pending'), false);
 
   const approve = statusChangeDialog('pending', 'approved', 'Retur Pembelian PR-1');
-  assert.equal(approve.title, 'Setujui retur?');
+  assert.equal(approve.title, 'Setujui dokumen?');
   assert.equal(approve.confirmText, 'Setujui');
   assert.match(approve.message, /approved/);
 

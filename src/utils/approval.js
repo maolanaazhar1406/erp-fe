@@ -20,8 +20,8 @@ export const statusChangeDialog = (current, next, title) => {
   const doc = title || 'Dokumen';
   if (next === 'approved') {
     return {
-      title: 'Setujui retur?',
-      message: `${doc}: status "${current}" akan diubah menjadi "approved". Tindakan ini memengaruhi stok dan jurnal.`,
+      title: 'Setujui dokumen?',
+      message: `${doc}: status "${current}" akan diubah menjadi "approved". Tindakan ini dapat memengaruhi stok, jurnal, atau pembayaran dan tidak dapat dibatalkan.`,
       confirmText: 'Setujui',
     };
   }

@@ -29,6 +29,21 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 - `npm test` (46 test) dan `npm run build` lulus.
 
+### 2026-12-30 (lanjutan) — Approval pembayaran & perlindungan bukti pembayaran
+
+#### Added
+
+- Pembayaran (`/payments`) kini mendukung workflow status `pending` → `approved` (`finance:approve`), dengan gating edit/hapus hanya saat `pending`.
+
+#### Changed
+
+- `ResourcePage.jsx`/`StatusControl.jsx` menampilkan aksi approval pembayaran; pesan konfirmasi approval dibuat generik untuk dokumen non-retur.
+- Konfigurasi resource pembayaran menambahkan `statuses`, `editableStatuses`, `deletableStatuses`, dan pemetaan permission approval.
+
+#### Fixed
+
+- UX pencegahan penghapusan tidak sengaja: pembayaran approved tidak bisa diedit/dihapus; goods receipt/sales order yang sudah memiliki bukti pembayaran ditolak backend dengan pesan konflik.
+
 ### Added
 
 - Menambahkan tombol **Kembali ke landing page** pada halaman login untuk memudahkan navigasi kembali ke `/`.
