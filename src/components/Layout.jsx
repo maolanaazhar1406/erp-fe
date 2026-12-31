@@ -12,10 +12,12 @@ import {
   SolutionOutlined, CarOutlined, FileTextOutlined, CarryOutOutlined, SwapOutlined,
   SlidersOutlined, BookOutlined, AuditOutlined, CreditCardOutlined, AccountBookOutlined,
   WalletOutlined, HistoryOutlined, ReconciliationOutlined, HomeOutlined, PercentageOutlined,
-  RollbackOutlined,
+  RollbackOutlined, IdcardOutlined, ApartmentOutlined, EnvironmentOutlined, ClockCircleOutlined,
+  CalendarOutlined, DollarOutlined, SolutionOutlined as SolutionIcon, BankOutlined as BankIcon,
+  ProfileOutlined, FieldTimeOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
-import { resources, menu, permFor, ROLE_SIDEBAR, ROLE_SIDEBAR_STORAGE_KEY } from '../config/resources';
+import { resources, menu, customMenu, permFor, ROLE_SIDEBAR, ROLE_SIDEBAR_STORAGE_KEY } from '../config/resources';
 import Avatar from './Avatar';
 import Logo from './Logo';
 import Topbar from './Topbar';
@@ -30,6 +32,21 @@ const GROUP_ICONS = {
   Inventori: ShopOutlined,
   Penjualan: ShoppingCartOutlined,
   Keuangan: BankOutlined,
+  HRIS: IdcardOutlined,
+  Penggajian: DollarOutlined,
+};
+
+const CUSTOM_GROUP_ICONS = {
+  'Employee Self-Service': SolutionIcon,
+  'Operasional HR': ApartmentOutlined,
+};
+
+const CUSTOM_ITEM_ICONS = {
+  ess: ProfileOutlined,
+  'hr-attendance': FieldTimeOutlined,
+  'hr-leave': CalendarOutlined,
+  'hr-payroll': DollarOutlined,
+  companies: BankIcon,
 };
 
 const ITEM_ICONS = {
@@ -57,6 +74,15 @@ const ITEM_ICONS = {
   'accounts-payable': AccountBookOutlined,
   'accounts-receivable': WalletOutlined,
   'opening-balance': AuditOutlined,
+  'hr-workers': IdcardOutlined,
+  'hr-departments': ApartmentOutlined,
+  'hr-jobs': SolutionOutlined,
+  'hr-locations': EnvironmentOutlined,
+  'hr-shifts': ClockCircleOutlined,
+  'hr-leave-types': CalendarOutlined,
+  'hr-pay-components': DollarOutlined,
+  'hr-compensations': WalletOutlined,
+  'hr-payslips': FileTextOutlined,
 };
 
 const SIDEBAR_KEY = 'erp_sidebar_collapsed';
@@ -130,6 +156,9 @@ export default function Layout() {
     .filter(g => g.items.length > 0);
   const canReports = roleMenu ? (roleMenu.reports && can('reports:read')) : can('reports:read');
   const canAudit = roleMenu ? (roleMenu.audit && can('audit:read')) : can('audit:read');
+
+  const visibleCustom = customMenu.filter(it => it.always || (it.perm && can(it.perm)));
+  const customGroups = [...new Set(visibleCustom.map(it => it.group))];
 
   const handleToggleDrawer = () => {
     if (isMobile) setMobileOpen(o => !o);
@@ -274,6 +303,29 @@ export default function Layout() {
                     })}
                   </List>
                 </Collapse>
+              </Box>
+            );
+          })}
+
+          {customGroups.map(group => {
+            const GroupIcon = CUSTOM_GROUP_ICONS[group] || DatabaseOutlined;
+            return (
+              <Box key={group} sx={{ mt: 0.75 }}>
+                {!mini ? (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ px: 2.5, py: 0.75, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}
+                  >
+                    <GroupIcon style={{ fontSize: 14 }} /> {group}
+                  </Typography>
+                ) : (
+                  <Divider sx={{ my: 0.75, mx: 1.25 }} />
+                )}
+                {visibleCustom.filter(it => it.group === group).map(it => {
+                  const Icon = CUSTOM_ITEM_ICONS[it.key] || AppstoreOutlined;
+                  return renderNavLink(it.to, it.label, Icon);
+                })}
               </Box>
             );
           })}

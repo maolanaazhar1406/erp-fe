@@ -4,6 +4,27 @@ Semua perubahan penting pada frontend ini dicatat di sini. Perubahan berikutnya 
 
 ## [Unreleased]
 
+### 2026-12-31 — HRIS web, ESS, multi-company switcher
+
+#### Added
+- **Company Switcher** di `Topbar.jsx` (memakai klaim `companies` dari JWT) dan `switchCompany` di `AuthContext.jsx` yang memanggil `POST /api/v1/auth/switch-company`, mengganti token/role/permission, lalu kembali ke dashboard.
+- Menu HRIS (`Pengguna > HRIS`, `Penggajian`) dan menu operasional khusus (`customMenu`): **ESS Saya** (`/ess`, selalu tampil untuk semua role), **Timesheet & Absensi** (`/hr/attendance`, `hr:attendance:read`), **Persetujuan Cuti** (`/hr/leave`, `hr:leave:read`), **Proses Payroll** (`/hr/payroll`, `hr:payroll:read`), **Perusahaan** (`/companies`, `companies:read`). Menu/search/ikon dan breadcrumb diperbarui di `Layout.jsx`/`Topbar.jsx`.
+- Resource HR generik di `resources.js`: departemen, jabatan, lokasi kerja, shift, karyawan, jenis cuti, komponen gaji, kompensasi, slip gaji — dengan pemetaan permission granular `hr:*` melalui `perms` dan fallback `permFor`; penambahan akses menu HR untuk role `hr`/`manager`/`finance`.
+- Halaman **`EssPage.jsx`** (`/ess`): ringkasan (absensi hari ini, saldo cuti, slip terakhir, notifikasi), absensi web clock-in/out tanpa GPS/QR/fingerprint, ajukan/batalkan cuti, saldo cuti, riwayat cuti, daftar & detail slip gaji, notifikasi (tandai dibaca/semua), edit profil.
+- Halaman **`AttendancePage.jsx`** (`/hr/attendance`): daftar timesheet + filter status/tanggal, aksi finalisasi (permission `hr:attendance:manage`), tab raw time event.
+- Halaman **`LeavePage.jsx`** (`/hr/leave`): daftar pengajuan cuti dengan filter status, aksi setujui/tolak (dialog alasan)/batalkan sesuai permission `hr:leave:approve`/`hr:leave:manage`.
+- Halaman **`PayrollPage.jsx`** (`/hr/payroll`): buat payroll run, aksi hitung/setujui/bayar sesuai status & permission, dialog detail item, unduh ulang CSV **SIMULASI**, tab pengaturan BPJS/PTKP/biaya jabatan (JSON PTKP), tab bracket PPh 21 (lihat & ubah JSON), peringatan jelas bahwa bank export adalah dummy/tidak dikirim ke bank.
+- Halaman **`CompaniesPage.jsx`** (`/companies`): daftar perusahaan (modus admin `/companies/all` atau daftar akses), tambah/ubah perusahaan, tambah anggota user+role per perusahaan; penanda perusahaan aktif.
+- Utilitas `src/utils/hr.js` (format menit/jam, jam/tanggal, rupiah, label status, state machine aksi payroll, unduh file teks/CSV) dan test `tests/hr.test.js` (format, aksi payroll, label status, pemetaan permission HR).
+
+#### Changed
+- `App.jsx` menambahkan route `/ess`, `/hr/attendance`, `/hr/leave`, `/hr/payroll`, `/companies`.
+- `resources.js`: `permFor` menghormati override `resource.perms`; `ROLE_SIDEBAR` finance mendapat grup `Penggajian`, `hr` mendapat `HRIS`+`Penggajian`, `manager` mendapat akses terbatas `HRIS`, dan role tak terdaftar (mis. `employee`) tetap memakai filter permission (menu ESS selalu tampil).
+- `Topbar.jsx` menampilkan nama perusahaan aktif + dropdown pilihan perusahaan; `AuthContext.jsx` mengekspos `switchCompany`.
+
+#### Validation
+- `npm run build` lulus; `npm test` lulus (50 test). Backend E2E smoke untuk ESS/absensi/cuti/payroll/slip/CSV simulasi lulus.
+
 ### 2026-12-30 (lanjutan) — Sidebar berdasarkan role
 
 #### Changed

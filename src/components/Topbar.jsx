@@ -7,11 +7,13 @@ import {
 import { alpha, useTheme } from '@mui/material/styles';
 import {
   MenuFoldOutlined, MenuUnfoldOutlined, SearchOutlined, SunOutlined, MoonOutlined,
-  UserOutlined, SettingOutlined, LogoutOutlined, DownOutlined,
+  UserOutlined, SettingOutlined, LogoutOutlined, DownOutlined, BankOutlined, CheckOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { usePrefs } from '../context/PrefsContext';
-import { resources, menu, permFor } from '../config/resources';
+import { useToast } from '../context/FeedbackContext';
+import { errMsg } from '../api/client';
+import { resources, menu, customMenu, permFor } from '../config/resources';
 import Avatar from './Avatar';
 
 const SEARCH_ITEMS = [
@@ -19,6 +21,9 @@ const SEARCH_ITEMS = [
   ...menu.flatMap(g => g.items.map(k => ({
     label: resources[k].title, to: `/r/${k}`, group: g.group, perm: permFor(k, 'read'),
   }))),
+  ...customMenu.map(it => ({
+    label: it.label, to: it.to, group: it.group, perm: it.perm || null,
+  })),
   { label: 'Laporan', to: '/reports', group: 'Menu', perm: 'reports:read' },
   { label: 'Audit log', to: '/audit', group: 'Menu', perm: 'audit:read' },
   { label: 'Profil saya', to: '/profile', group: 'Akun' },
@@ -32,13 +37,17 @@ function crumbOf(pathname) {
   if (pathname.startsWith('/audit')) return 'Audit log';
   if (pathname === '/profile') return 'Profil';
   if (pathname === '/settings') return 'Pengaturan';
+  const exact = customMenu.find(it => it.to === pathname);
+  if (exact) return exact.label;
+  if (pathname === '/ess') return 'ESS Saya';
   return '';
 }
 
 export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawer }) {
   const theme = useTheme();
-  const { user, logout, can } = useAuth();
+  const { user, logout, can, switchCompany } = useAuth();
   const { dark, update } = usePrefs();
+  const toast = useToast();
   const { pathname } = useLocation();
   const nav = useNavigate();
 
@@ -46,9 +55,15 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
   const [searchOpen, setSearchOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [userAnchor, setUserAnchor] = useState(null);
+  const [companyOpen, setCompanyOpen] = useState(false);
+  const [companyAnchor, setCompanyAnchor] = useState(null);
+  const [switchingCompany, setSwitchingCompany] = useState(false);
   const searchWrapRef = useRef(null);
   const userRef = useRef(null);
   const inputRef = useRef(null);
+  const companies = user?.companies?.length
+    ? user.companies
+    : (user?.company_id ? [{ id: user.company_id, code: user.company_code, name: user.company_name, role_name: user.role }] : []);
 
   const term = q.trim().toLowerCase();
   const results = term
@@ -66,6 +81,7 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
       if (e.key === 'Escape') {
         setSearchOpen(false);
         setUserOpen(false);
+        setCompanyOpen(false);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -95,6 +111,21 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
     setUserOpen(false);
     logout();
     nav('/login');
+  };
+
+  const onSwitchCompany = async companyId => {
+    setCompanyOpen(false);
+    if (Number(companyId) === Number(user?.company_id) || switchingCompany) return;
+    setSwitchingCompany(true);
+    try {
+      const company = await switchCompany(companyId);
+      toast.success(`Beralih ke ${company?.name || 'perusahaan'}`, { title: 'Perusahaan aktif berubah' });
+      nav('/');
+    } catch (e) {
+      toast.error(errMsg(e), { title: 'Gagal berpindah perusahaan' });
+    } finally {
+      setSwitchingCompany(false);
+    }
   };
 
   const toggleTheme = () => update({ theme: dark ? 'light' : 'dark' });
@@ -220,6 +251,67 @@ export default function Topbar({ drawerWidth, collapsed, isMobile, onToggleDrawe
         <Box sx={{ flexGrow: 1 }} />
 
         <Stack direction="row" alignItems="center" spacing={1}>
+          {companies.length > 0 && (
+            <>
+              <Tooltip title="Perusahaan aktif">
+                <Box
+                  component="button"
+                  type="button"
+                  disabled={switchingCompany}
+                  onClick={e => { setCompanyAnchor(e.currentTarget); setCompanyOpen(o => !o); }}
+                  sx={{
+                    display: 'flex', alignItems: 'center', gap: 0.75,
+                    px: 1.1, py: 0.65, borderRadius: 1.5,
+                    border: '1px solid', borderColor: 'divider',
+                    bgcolor: companyOpen ? 'action.hover' : 'transparent',
+                    color: 'text.primary', cursor: 'pointer', fontFamily: 'inherit',
+                    maxWidth: { xs: 44, sm: 210 },
+                    '&:hover': { bgcolor: 'action.hover' },
+                  }}
+                >
+                  <BankOutlined style={{ fontSize: 15, color: theme.palette.primary.main }} />
+                  <Typography
+                    variant="caption"
+                    noWrap
+                    sx={{ display: { xs: 'none', sm: 'block' }, fontWeight: 600 }}
+                  >
+                    {user?.company_name || user?.company_code || 'Perusahaan'}
+                  </Typography>
+                  <DownOutlined style={{ display: 'none', fontSize: 10 }} className="company-caret" />
+                </Box>
+              </Tooltip>
+              <Menu
+                anchorEl={companyAnchor}
+                open={companyOpen}
+                onClose={() => setCompanyOpen(false)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                PaperProps={{ sx: { mt: 1, minWidth: 280, border: '1px solid', borderColor: 'divider' } }}
+              >
+                <Typography variant="caption" color="text.secondary" sx={{ px: 2, py: 1, display: 'block', fontWeight: 600 }}>
+                  Pilih perusahaan aktif
+                </Typography>
+                {companies.map(c => (
+                  <MenuItem
+                    key={c.id}
+                    selected={Number(c.id) === Number(user?.company_id)}
+                    onClick={() => onSwitchCompany(c.id)}
+                  >
+                    <ListItemIcon>
+                      {Number(c.id) === Number(user?.company_id)
+                        ? <CheckOutlined style={{ color: theme.palette.primary.main }} />
+                        : <BankOutlined />}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={c.name || c.code || `Perusahaan #${c.id}`}
+                      secondary={`${c.code || ''}${c.role_name ? ` • ${c.role_name}` : ''}`}
+                    />
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
+          )}
+
           <Tooltip title={dark ? 'Mode terang' : 'Mode gelap'}>
             <IconButton
               onClick={toggleTheme}

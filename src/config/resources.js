@@ -576,6 +576,169 @@ export const resources = {
   },
   'accounts-payable': { title: 'Hutang (AP)', path: '/api/v1/accounts-payable' },
   'accounts-receivable': { title: 'Piutang (AR)', path: '/api/v1/accounts-receivable' },
+
+  // ============================================================
+  // HRIS (schema hr, multi-company). Permission mapping khusus
+  // karena backend memakai read/manage/create/update/delete terpisah.
+  // ============================================================
+  'hr-departments': {
+    title: 'Departemen', path: '/api/v1/hr/departments', detail: true, create: true, update: true, remove: true,
+    perms: { read: 'hr:organization:read', create: 'hr:organization:manage', update: 'hr:organization:manage', delete: 'hr:organization:manage' },
+    listColumns: [
+      { key: 'code', label: 'Kode' }, { key: 'name', label: 'Nama' },
+      { key: 'parent_name', label: 'Induk' }, { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'code', label: 'Kode', required: true },
+      { name: 'name', label: 'Nama departemen', required: true },
+      { name: 'parent_id', label: 'Departemen induk', type: 'select', optionsFrom: 'hr-departments', optionLabel: o => `${o.code} - ${o.name}` },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-jobs': {
+    title: 'Jabatan', path: '/api/v1/hr/jobs', detail: true, create: true, update: true, remove: true,
+    perms: { read: 'hr:organization:read', create: 'hr:organization:manage', update: 'hr:organization:manage', delete: 'hr:organization:manage' },
+    listColumns: [
+      { key: 'title', label: 'Jabatan' }, { key: 'job_level', label: 'Level' },
+      { key: 'grade', label: 'Grade' }, { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'title', label: 'Nama jabatan', required: true },
+      { name: 'job_level', label: 'Level jabatan', type: 'number', default: 1 },
+      { name: 'grade', label: 'Grade' },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-locations': {
+    title: 'Lokasi Kerja', path: '/api/v1/hr/locations', detail: true, create: true, update: true, remove: true,
+    perms: { read: 'hr:organization:read', create: 'hr:organization:manage', update: 'hr:organization:manage', delete: 'hr:organization:manage' },
+    listColumns: [
+      { key: 'name', label: 'Nama' }, { key: 'address', label: 'Alamat' }, { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'name', label: 'Nama lokasi', required: true },
+      { name: 'address', label: 'Alamat', type: 'textarea' },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-shifts': {
+    title: 'Shift Kerja', path: '/api/v1/hr/shifts', detail: true, create: true, update: true, remove: true,
+    perms: { read: 'hr:organization:read', create: 'hr:organization:manage', update: 'hr:organization:manage', delete: 'hr:organization:manage' },
+    listColumns: [
+      { key: 'name', label: 'Nama' }, { key: 'start_time', label: 'Masuk' }, { key: 'end_time', label: 'Pulang' },
+      { key: 'break_minutes', label: 'Istirahat (menit)' }, { key: 'cross_midnight', label: 'Lintas Hari' },
+      { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'name', label: 'Nama shift', required: true },
+      { name: 'start_time', label: 'Jam masuk (HH:MM)', required: true, default: '08:00' },
+      { name: 'end_time', label: 'Jam pulang (HH:MM)', required: true, default: '17:00' },
+      { name: 'break_minutes', label: 'Istirahat (menit)', type: 'number', default: 60 },
+      { name: 'cross_midnight', label: 'Melewati tengah malam', type: 'checkbox', default: false },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-workers': {
+    title: 'Karyawan', path: '/api/v1/hr/workers', detail: true, create: true, update: true, remove: true,
+    perms: { read: 'hr:employees:read', create: 'hr:employees:create', update: 'hr:employees:update', delete: 'hr:employees:delete' },
+    listColumns: [
+      { key: 'worker_no', label: 'NIK Karyawan' }, { key: 'full_name', label: 'Nama' },
+      { key: 'department_name', label: 'Departemen' }, { key: 'job_title', label: 'Jabatan' },
+      { key: 'tax_status', label: 'Status Pajak' }, { key: 'status', label: 'Status' },
+    ],
+    fields: [
+      { name: 'worker_no', label: 'Nomor karyawan', required: true },
+      { name: 'full_name', label: 'Nama lengkap', required: true },
+      { name: 'user_id', label: 'ID user ERP (opsional, untuk ESS)', type: 'number' },
+      { name: 'tax_status', label: 'Status PTKP', type: 'select', default: 'TK/0',
+        options: ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'] },
+      { name: 'status', label: 'Status karyawan', type: 'select', default: 'active',
+        options: ['pre_hire', 'active', 'inactive', 'terminated'] },
+      { name: 'join_date', label: 'Tanggal bergabung', type: 'date' },
+      { name: 'exit_date', label: 'Tanggal keluar', type: 'date' },
+      { name: 'nik', label: 'NIK' },
+      { name: 'npwp', label: 'NPWP' },
+      { name: 'contact', label: 'Kontak' },
+      { name: 'address', label: 'Alamat', type: 'textarea' },
+      { name: 'bank_name', label: 'Nama bank', only: 'create' },
+      { name: 'bank_account', label: 'Nomor rekening', only: 'create' },
+      { name: 'bank_account_name', label: 'Nama pemilik rekening', only: 'create' },
+      { name: 'department_id', label: 'Departemen', type: 'select', optionsFrom: 'hr-departments', optionLabel: o => `${o.code} - ${o.name}`, only: 'create' },
+      { name: 'job_id', label: 'Jabatan', type: 'select', optionsFrom: 'hr-jobs', only: 'create' },
+      { name: 'location_id', label: 'Lokasi', type: 'select', optionsFrom: 'hr-locations', only: 'create' },
+      { name: 'manager_id', label: 'Atasan (ID karyawan)', type: 'number', only: 'create' },
+      { name: 'employment_type', label: 'Tipe kepegawaian', type: 'select', default: 'permanent', only: 'create',
+        options: [{ value: 'permanent', label: 'Tetap' }, { value: 'contract', label: 'Kontrak' }, { value: 'intern', label: 'Magang' }] },
+    ],
+  },
+  'hr-leave-types': {
+    title: 'Jenis Cuti', path: '/api/v1/hr/leave/types', detail: false, create: true, update: true, remove: true,
+    perms: { read: 'hr:leave:read', create: 'hr:leave:manage', update: 'hr:leave:manage', delete: 'hr:leave:manage' },
+    listColumns: [
+      { key: 'code', label: 'Kode' }, { key: 'name', label: 'Nama' },
+      { key: 'is_paid', label: 'Dibayar' }, { key: 'requires_attachment', label: 'Lampiran' },
+      { key: 'accrual_amount', label: 'Akrual/Tahun' }, { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'code', label: 'Kode', required: true },
+      { name: 'name', label: 'Nama jenis cuti', required: true },
+      { name: 'is_paid', label: 'Cuti dibayar', type: 'checkbox', default: true },
+      { name: 'requires_attachment', label: 'Wajib lampiran', type: 'checkbox', default: false },
+      { name: 'accrual_amount', label: 'Akrual per tahun (hari)', type: 'number', default: 0 },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-pay-components': {
+    title: 'Komponen Gaji', path: '/api/v1/hr/payroll/components', detail: false, create: true, update: true, remove: true,
+    perms: { read: 'hr:payroll:read', create: 'hr:payroll:manage', update: 'hr:payroll:manage', delete: 'hr:payroll:manage' },
+    listColumns: [
+      { key: 'code', label: 'Kode' }, { key: 'name', label: 'Nama' },
+      { key: 'component_type', label: 'Tipe' }, { key: 'calculation_type', label: 'Perhitungan' },
+      { key: 'amount', label: 'Nominal' }, { key: 'percentage', label: 'Persen' },
+      { key: 'taxable', label: 'Kena Pajak' }, { key: 'is_active', label: 'Aktif' },
+    ],
+    fields: [
+      { name: 'code', label: 'Kode', required: true },
+      { name: 'name', label: 'Nama komponen', required: true },
+      { name: 'component_type', label: 'Tipe', type: 'select', required: true,
+        options: [{ value: 'earning', label: 'Pendapatan' }, { value: 'deduction', label: 'Potongan' }] },
+      { name: 'calculation_type', label: 'Cara hitung', type: 'select', default: 'fixed',
+        options: [{ value: 'fixed', label: 'Nominal tetap' }, { value: 'percent_of_basic', label: 'Persen dari gaji pokok' }] },
+      { name: 'amount', label: 'Nominal', type: 'currency', default: 0 },
+      { name: 'percentage', label: 'Persen (%)', type: 'number', default: 0 },
+      { name: 'taxable', label: 'Kena pajak', type: 'checkbox', default: true },
+      { name: 'is_active', label: 'Aktif', type: 'checkbox', default: true },
+    ],
+  },
+  'hr-compensations': {
+    title: 'Kompensasi Karyawan', path: '/api/v1/hr/payroll/compensations', detail: false, create: true, remove: true,
+    perms: { read: 'hr:payroll:read', create: 'hr:payroll:manage', delete: 'hr:payroll:manage' },
+    listColumns: [
+      { key: 'worker_no', label: 'NIK Karyawan' }, { key: 'worker_name', label: 'Nama' },
+      { key: 'component_code', label: 'Kode Komponen' }, { key: 'component_name', label: 'Komponen' },
+      { key: 'amount', label: 'Nominal' }, { key: 'effective_from', label: 'Mulai Berlaku' },
+      { key: 'effective_to', label: 'Sampai' },
+    ],
+    fields: [
+      { name: 'worker_id', label: 'Karyawan', type: 'select', optionsFrom: 'hr-workers', required: true,
+        optionLabel: o => `${o.worker_no} - ${o.full_name}` },
+      { name: 'component_id', label: 'Komponen gaji', type: 'select', optionsFrom: 'hr-pay-components', required: true,
+        optionLabel: o => `${o.code} - ${o.name}` },
+      { name: 'amount', label: 'Nominal', type: 'currency', required: true },
+      { name: 'effective_from', label: 'Berlaku mulai', type: 'date', required: true },
+      { name: 'effective_to', label: 'Berlaku sampai (opsional)', type: 'date' },
+    ],
+  },
+  'hr-payslips': {
+    title: 'Slip Gaji', path: '/api/v1/hr/payroll/payslips', detail: true,
+    perms: { read: 'hr:payroll:read' },
+    listColumns: [
+      { key: 'payslip_number', label: 'Nomor Slip' }, { key: 'period', label: 'Periode' },
+      { key: 'worker_no', label: 'NIK Karyawan' }, { key: 'worker_name', label: 'Nama' },
+      { key: 'gross', label: 'Bruto' }, { key: 'net', label: 'Bersih' },
+      { key: 'published_at', label: 'Diterbitkan' },
+    ],
+  },
 };
 
 export const reports = [
@@ -598,6 +761,17 @@ export const menu = [
   { group: 'Inventori', items: ['warehouses', 'inventory', 'stock-movements', 'stock-adjustments', 'opening-stock'] },
   { group: 'Penjualan', items: ['sales-orders', 'sales-returns'] },
   { group: 'Keuangan', items: ['accounts', 'taxes', 'journal-entries', 'opening-balance', 'payments', 'return-refunds', 'accounts-payable', 'accounts-receivable'] },
+  { group: 'HRIS', items: ['hr-workers', 'hr-departments', 'hr-jobs', 'hr-locations', 'hr-shifts', 'hr-leave-types'] },
+  { group: 'Penggajian', items: ['hr-pay-components', 'hr-compensations', 'hr-payslips'] },
+];
+
+// Menu operasional HR/ESS yang memakai halaman khusus (bukan resource generik).
+export const customMenu = [
+  { key: 'ess', label: 'ESS Saya', to: '/ess', group: 'Employee Self-Service', perm: null, always: true },
+  { key: 'hr-attendance', label: 'Timesheet & Absensi', to: '/hr/attendance', group: 'Operasional HR', perm: 'hr:attendance:read' },
+  { key: 'hr-leave', label: 'Persetujuan Cuti', to: '/hr/leave', group: 'Operasional HR', perm: 'hr:leave:read' },
+  { key: 'hr-payroll', label: 'Proses Payroll', to: '/hr/payroll', group: 'Operasional HR', perm: 'hr:payroll:read' },
+  { key: 'companies', label: 'Perusahaan', to: '/companies', group: 'Operasional HR', perm: 'companies:read' },
 ];
 // ===== Kolom list per modul (menampilkan kode, bukan ID) =====
 // Jika modul tidak punya listColumns, kolom diambil otomatis dan kolom ID disembunyikan.
@@ -729,9 +903,22 @@ export const PERM = {
   'accounts-payable': 'finance',
   'accounts-receivable': 'finance',
   'opening-balance': 'finance',
+  'hr-departments': 'hr:organization',
+  'hr-jobs': 'hr:organization',
+  'hr-locations': 'hr:organization',
+  'hr-shifts': 'hr:organization',
+  'hr-workers': 'hr:employees',
+  'hr-leave-types': 'hr:leave',
+  'hr-pay-components': 'hr:payroll',
+  'hr-compensations': 'hr:payroll',
+  'hr-payslips': 'hr:payroll',
 };
 
-export const permFor = (key, action) => `${PERM[key]}:${action}`;
+export const permFor = (key, action) => {
+  const override = resources[key]?.perms?.[action];
+  if (override) return override;
+  return `${PERM[key]}:${action}`;
+};
 
 // Return approval uses dedicated backend permissions.
 export const STATUS_ACTION = {
@@ -769,6 +956,7 @@ export const ROLE_SIDEBAR = {
   finance: {
     groups: {
       Keuangan: '*',
+      Penggajian: '*',
     },
     reports: true,
     audit: true,
@@ -793,8 +981,17 @@ export const ROLE_SIDEBAR = {
   hr: {
     groups: {
       Pengguna: '*',
+      HRIS: '*',
+      Penggajian: '*',
     },
     reports: true,
     audit: true,
+  },
+  manager: {
+    groups: {
+      HRIS: ['hr-workers', 'hr-departments', 'hr-shifts', 'hr-leave-types'],
+    },
+    reports: false,
+    audit: false,
   },
 };

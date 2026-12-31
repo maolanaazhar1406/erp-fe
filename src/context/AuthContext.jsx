@@ -260,6 +260,16 @@ export function AuthProvider({ children }) {
     setTok(data.data.token);
   };
 
+  const switchCompany = async companyId => {
+    const { data } = await api.post('/api/v1/auth/switch-company', { company_id: Number(companyId) });
+    const nextToken = data.data.token;
+    refreshFailedExpRef.current = null;
+    markActivity(true);
+    setToken(nextToken);
+    setTok(nextToken);
+    return data.data.company;
+  };
+
   return (
     <AuthContext.Provider value={{
       token,
@@ -267,6 +277,7 @@ export function AuthProvider({ children }) {
       ready,
       login,
       logout,
+      switchCompany,
       can,
       keepAlive,
       idleTimeoutMinutes: IDLE_TIMEOUT_MS / 60000,

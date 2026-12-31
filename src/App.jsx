@@ -13,6 +13,11 @@ import Profile from './pages/Profile';
 import Settings from './pages/Settings';
 import AuditLog from './pages/AuditLog';
 import PrintDocument from './pages/PrintDocument';
+import EssPage from './pages/EssPage';
+import AttendancePage from './pages/AttendancePage';
+import LeavePage from './pages/LeavePage';
+import PayrollPage from './pages/PayrollPage';
+import CompaniesPage from './pages/CompaniesPage';
 
 function RequireAuth({ children }) {
   const { token, ready } = useAuth();
@@ -64,6 +69,11 @@ export default function App() {
           <Route path="audit" element={eb(<AuditLog />)} />
           <Route path="profile" element={eb(<Profile />)} />
           <Route path="settings" element={eb(<Settings />)} />
+          <Route path="ess" element={eb(<EssPage />)} />
+          <Route path="hr/attendance" element={eb(<AttendancePage />)} />
+          <Route path="hr/leave" element={eb(<LeavePage />)} />
+          <Route path="hr/payroll" element={eb(<PayrollPage />)} />
+          <Route path="companies" element={eb(<CompaniesPage />)} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
